@@ -1,4 +1,4 @@
-/* Savings Tracker — v1
+/* Savings Tracker — v1.1
  * All data stays in this browser (IndexedDB). No network calls, no trackers.
  * User-entered text is only ever inserted with textContent (never innerHTML).
  */
@@ -53,14 +53,24 @@ const db = {
 const state = {
   entries: [],        // kept in memory so Backup can open the share menu instantly
   lastBackup: null,   // ISO string
-  entryType: 'saved', // 'saved' | 'urge' for the form screen
+  entryType: 'saved', // 'saved' | 'urge' | 'gambled' for the form screen
+  totalView: 'saved', // 'saved' (everything kept) | 'net' (kept minus gambled)
+  chartView: 'both',  // 'both' | 'saved' | 'gambled'
 };
 
 async function loadData() {
-  const [entries, lastBackup] = await Promise.all([db.allEntries(), db.getMeta('lastBackup')]);
+  const [entries, lastBackup, totalView, chartView] = await Promise.all([
+    db.allEntries(), db.getMeta('lastBackup'), db.getMeta('totalView'), db.getMeta('chartView'),
+  ]);
   state.entries = entries || [];
   state.lastBackup = lastBackup || null;
+  if (totalView === 'saved' || totalView === 'net') state.totalView = totalView;
+  if (['both', 'saved', 'gambled'].includes(chartView)) state.chartView = chartView;
 }
+
+const isGamble = (e) => e.type === 'gambled';
+function savedCents() { return state.entries.reduce((s, e) => (isGamble(e) ? s : s + e.amountCents), 0); }
+function gambledCents() { return state.entries.reduce((s, e) => (isGamble(e) ? s + e.amountCents : s), 0); }
 
 /* ------------------------------------------------------------------ */
 /* Helpers                                                             */
@@ -118,7 +128,7 @@ function sortedNewestFirst(entries) {
 function isValidEntry(e) {
   return e && typeof e === 'object'
     && typeof e.id === 'string' && e.id.length > 0 && e.id.length <= 64
-    && (e.type === 'saved' || e.type === 'urge')
+    && (e.type === 'saved' || e.type === 'urge' || e.type === 'gambled')
     && Number.isInteger(e.amountCents) && e.amountCents > 0 && e.amountCents <= MAX_CENTS
     && typeof e.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(e.date) && !isNaN(parseISODate(e.date))
     && (e.note === undefined || e.note === '' || (typeof e.note === 'string' && e.note.length <= MAX_NOTE));
@@ -139,16 +149,7 @@ function renderHome() {
   const hour = new Date().getHours();
   $('greeting').textContent = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
 
-  // Total
-  const totalCents = state.entries.reduce((sum, e) => sum + e.amountCents, 0);
-  $('total').textContent = formatMoney(totalCents);
-  if (state.entries.length) {
-    const first = state.entries.reduce((min, e) => (e.date < min ? e.date : min), state.entries[0].date);
-    const n = state.entries.length;
-    $('total-sub').textContent = `in your pocket since ${formatDate(first)} · ${n} ${n === 1 ? 'entry' : 'entries'}`;
-  } else {
-    $('total-sub').textContent = 'Add your first entry to get started.';
-  }
+  renderTotal();
 
   // Backup reminder
   const banner = $('backup-banner');
@@ -166,16 +167,69 @@ function renderHome() {
   renderRecent();
 }
 
+function renderTotal() {
+  const saved = savedCents();
+  const gambled = gambledCents();
+  const net = state.totalView === 'net';
+
+  document.querySelectorAll('#total-toggle button').forEach((b) =>
+    b.setAttribute('aria-pressed', String(b.dataset.view === state.totalView)));
+
+  $('total-label').textContent = net ? 'Net kept' : "You've kept";
+  $('total').textContent = formatMoney(net ? saved - gambled : saved);
+
+  if (!state.entries.length) {
+    $('total-sub').textContent = 'Add your first entry to get started.';
+  } else if (net) {
+    $('total-sub').textContent = `${formatMoney(saved)} kept − ${formatMoney(gambled)} gambled`;
+  } else {
+    const first = state.entries.reduce((min, e) => (e.date < min ? e.date : min), state.entries[0].date);
+    const n = state.entries.length;
+    $('total-sub').textContent = `in your pocket since ${formatDate(first)} · ${n} ${n === 1 ? 'entry' : 'entries'}`;
+  }
+}
+
+async function setTotalView(view) {
+  state.totalView = view;
+  renderTotal();
+  db.setMeta('totalView', view).catch(() => {});
+}
+
+async function setChartView(view) {
+  state.chartView = view;
+  renderChart();
+  db.setMeta('chartView', view).catch(() => {});
+}
+
 function renderChart() {
   const box = $('chart');
   box.replaceChildren();
+  document.querySelectorAll('#chart-toggle button').forEach((b) =>
+    b.setAttribute('aria-pressed', String(b.dataset.view === state.chartView)));
 
-  // Running total per day
-  const byDay = new Map();
-  state.entries.forEach((e) => byDay.set(e.date, (byDay.get(e.date) || 0) + e.amountCents));
-  const days = [...byDay.keys()].sort();
+  const showSaved = state.chartView !== 'gambled';
+  const showGambled = state.chartView !== 'saved';
+  const shown = state.entries.filter((e) => (isGamble(e) ? showGambled : showSaved));
+
+  // Totals for the legend (always the full amounts)
+  $('legend-saved-amt').textContent = formatMoney(savedCents());
+  $('legend-gambled-amt').textContent = formatMoney(gambledCents());
+  $('legend-saved').hidden = !showSaved;
+  $('legend-gambled').hidden = !showGambled;
+
+  // Per-day amounts for each line
+  const savedByDay = new Map();
+  const gambledByDay = new Map();
+  shown.forEach((e) => {
+    const m = isGamble(e) ? gambledByDay : savedByDay;
+    m.set(e.date, (m.get(e.date) || 0) + e.amountCents);
+  });
+  const days = [...new Set([...savedByDay.keys(), ...gambledByDay.keys()])].sort();
 
   if (days.length < 2) {
+    $('chart-empty').textContent = state.chartView === 'gambled'
+      ? (shown.length ? 'This chart appears once gambling is logged on two different days.' : 'No gambling logged. Nice.')
+      : 'Your chart appears once you have entries on two different days.';
     $('chart-empty').hidden = false;
     $('chart-labels').hidden = true;
     return;
@@ -183,36 +237,52 @@ function renderChart() {
   $('chart-empty').hidden = true;
   $('chart-labels').hidden = false;
 
-  let running = 0;
-  const points = days.map((d) => { running += byDay.get(d); return { t: parseISODate(d).getTime(), v: running }; });
+  // Running totals across the same days, so both lines share one timeline
+  let rs = 0, rg = 0;
+  const points = days.map((d) => {
+    rs += savedByDay.get(d) || 0;
+    rg += gambledByDay.get(d) || 0;
+    return { t: parseISODate(d).getTime(), s: rs, g: rg };
+  });
 
   const W = 300, H = 130, PAD = 6;
   const t0 = points[0].t, t1 = points[points.length - 1].t;
-  const vMax = points[points.length - 1].v;
+  const vMax = Math.max(showSaved ? rs : 0, showGambled ? rg : 0, 1);
   const x = (t) => ((t - t0) / (t1 - t0)) * W;
   const y = (v) => H - PAD - (v / vMax) * (H - PAD * 2);
+  const pathFor = (key) => points.map((p, i) => `${i ? 'L' : 'M'}${x(p.t).toFixed(1)} ${y(p[key]).toFixed(1)}`).join(' ');
 
-  const line = points.map((p, i) => `${i ? 'L' : 'M'}${x(p.t).toFixed(1)} ${y(p.v).toFixed(1)}`).join(' ');
-  const area = `${line} L${W} ${H - PAD} L0 ${H - PAD} Z`;
-
+  const parts = [];
+  if (showSaved) parts.push(`saved ${formatMoney(rs)}`);
+  if (showGambled) parts.push(`gambled ${formatMoney(rg)}`);
   const svg = svgEl('svg', {
     viewBox: `0 0 ${W} ${H}`,
     preserveAspectRatio: 'none',
     role: 'img',
-    'aria-label': `Savings grew from ${formatMoney(points[0].v)} to ${formatMoney(vMax)} between ${formatDate(days[0])} and ${formatDate(days[days.length - 1])}`,
+    'aria-label': `Running totals from ${formatDate(days[0])} to ${formatDate(days[days.length - 1])}: ${parts.join(', ')}`,
   });
   [H - PAD, H / 2, PAD].forEach((gy) => svg.appendChild(svgEl('line', {
     x1: 0, y1: gy, x2: W, y2: gy, stroke: '#E5E5E5', 'stroke-width': 1, 'vector-effect': 'non-scaling-stroke',
   })));
-  svg.appendChild(svgEl('path', { d: area, fill: '#111111', 'fill-opacity': '0.08' }));
-  svg.appendChild(svgEl('path', {
-    d: line, fill: 'none', stroke: '#111111', 'stroke-width': 2.5,
-    'stroke-linejoin': 'round', 'stroke-linecap': 'round', 'vector-effect': 'non-scaling-stroke',
-  }));
+
+  if (showSaved) {
+    const line = pathFor('s');
+    svg.appendChild(svgEl('path', { d: `${line} L${W} ${H - PAD} L0 ${H - PAD} Z`, fill: '#111111', 'fill-opacity': '0.08' }));
+    svg.appendChild(svgEl('path', {
+      d: line, fill: 'none', stroke: '#111111', 'stroke-width': 2.5,
+      'stroke-linejoin': 'round', 'stroke-linecap': 'round', 'vector-effect': 'non-scaling-stroke',
+    }));
+  }
+  if (showGambled && (rg > 0 || !showSaved)) {
+    svg.appendChild(svgEl('path', {
+      d: pathFor('g'), fill: 'none', stroke: '#8A8A8A', 'stroke-width': 2.5, 'stroke-dasharray': '6 5',
+      'stroke-linejoin': 'round', 'stroke-linecap': 'round', 'vector-effect': 'non-scaling-stroke',
+    }));
+  }
   box.appendChild(svg);
 
   $('chart-start').textContent = formatDate(days[0]);
-  $('chart-end').textContent = `${formatDate(days[days.length - 1])} · ${formatMoney(vMax)}`;
+  $('chart-end').textContent = formatDate(days[days.length - 1]);
 }
 
 function renderRecent() {
@@ -228,15 +298,16 @@ function renderRecent() {
     text.className = 'item-text';
     const title = document.createElement('p');
     title.className = 'item-title';
-    title.textContent = e.note || (e.type === 'urge' ? 'Urge passed' : 'Money saved');
+    title.textContent = e.note || ENTRY_COPY[e.type].fallbackTitle;
     const sub = document.createElement('p');
     sub.className = 'item-sub';
-    sub.textContent = `${formatDate(e.date)} · ${e.type === 'urge' ? 'Urge logged' : 'Saved'}`;
+    sub.textContent = `${formatDate(e.date)} · ${ENTRY_COPY[e.type].label}`;
     text.append(title, sub);
 
     const amount = document.createElement('p');
     amount.className = 'item-amount';
-    amount.textContent = `+${formatMoney(e.amountCents)}`;
+    amount.textContent = `${isGamble(e) ? '−' : '+'}${formatMoney(e.amountCents)}`;
+    if (isGamble(e)) amount.classList.add('item-amount-gambled');
 
     const del = document.createElement('button');
     del.type = 'button';
@@ -284,6 +355,8 @@ const ENTRY_COPY = {
     intro: false,
     encourage: true,
     toast: (m) => `Nice. ${m} added to your savings.`,
+    label: 'Saved',
+    fallbackTitle: 'Money saved',
   },
   urge: {
     title: 'Log an urge',
@@ -294,8 +367,25 @@ const ENTRY_COPY = {
     intro: true,
     encourage: false,
     toast: (m) => `You got through it. ${m} added.`,
+    label: 'Urge logged',
+    fallbackTitle: 'Urge passed',
+  },
+  gambled: {
+    title: 'Log a gamble',
+    amount: 'How much did you gamble?',
+    date: 'When',
+    note: 'What happened? (optional)',
+    placeholder: 'e.g. Stressful week, ended up betting online',
+    intro: true,
+    introText: "It happens. Being honest here is part of the progress, and your savings are still yours.",
+    encourage: false,
+    toast: (m) => `Logged ${m}. Tomorrow's a fresh start.`,
+    label: 'Gambled',
+    fallbackTitle: 'Gambled',
   },
 };
+
+const DEFAULT_INTRO = 'Noticing an urge is a win. Take a breath, then jot it down.';
 
 function showEntry(type) {
   state.entryType = type;
@@ -306,6 +396,7 @@ function showEntry(type) {
   $('entry-note-label').textContent = c.note;
   $('entry-note').placeholder = c.placeholder;
   $('entry-intro').hidden = !c.intro;
+  $('entry-intro').textContent = c.introText || DEFAULT_INTRO;
   $('entry-encourage').hidden = !c.encourage;
   document.title = `${c.title} · Savings`;
 
@@ -349,10 +440,10 @@ async function saveEntry(event) {
     err.hidden = false;
     return;
   }
-  const before = totalCents();
+  const before = savedCents();
   await loadData();
   location.hash = '#/';
-  if (!celebrateIfMilestone(before, totalCents())) {
+  if (!celebrateIfMilestone(before, savedCents())) {
     showToast(ENTRY_COPY[entry.type].toast(formatMoney(cents)));
   }
 }
@@ -364,10 +455,6 @@ async function saveEntry(event) {
 const HALF_STEP = 50000;   // every $500 (in cents)
 const SMALL_STEP = 100000; // every $1,000 (in cents)
 const BIG_STEP = 500000;   // every $5,000 (in cents)
-
-function totalCents() {
-  return state.entries.reduce((sum, e) => sum + e.amountCents, 0);
-}
 
 // Returns true if a celebration was shown.
 function celebrateIfMilestone(before, after) {
@@ -563,6 +650,7 @@ function route() {
   const hash = location.hash || '#/';
   if (hash === '#/add') { showEntry('saved'); show('screen-entry'); }
   else if (hash === '#/urge') { showEntry('urge'); show('screen-entry'); }
+  else if (hash === '#/gambled') { showEntry('gambled'); show('screen-entry'); }
   else if (hash === '#/backup') { renderBackup(); show('screen-backup'); }
   else { document.title = 'Savings'; renderHome(); show('screen-home'); }
 }
@@ -578,6 +666,10 @@ async function start() {
   $('import-input').addEventListener('change', importFile);
   $('celebrate-close').addEventListener('click', hideCelebration);
   $('celebrate').addEventListener('click', (e) => { if (e.target === $('celebrate')) hideCelebration(); });
+  document.querySelectorAll('#total-toggle button').forEach((b) =>
+    b.addEventListener('click', () => setTotalView(b.dataset.view)));
+  document.querySelectorAll('#chart-toggle button').forEach((b) =>
+    b.addEventListener('click', () => setChartView(b.dataset.view)));
   window.addEventListener('hashchange', route);
 
   try {

@@ -48,13 +48,28 @@
     <p class="toast" id="toast" role="status" hidden></p>
 
     <section class="card total-card">
-      <p class="muted">You've kept</p>
+      <div class="total-head">
+        <p class="muted" id="total-label">You've kept</p>
+        <div class="segmented" id="total-toggle" role="group" aria-label="Which total to show">
+          <button type="button" data-view="saved" aria-pressed="true">Saved</button>
+          <button type="button" data-view="net" aria-pressed="false">Net</button>
+        </div>
+      </div>
       <p class="total" id="total">$0</p>
       <p class="muted small" id="total-sub">Add your first entry to get started.</p>
     </section>
 
     <section class="card chart-card">
-      <h2>Savings over time</h2>
+      <h2>Saved vs. gambled</h2>
+      <div class="segmented segmented-wide" id="chart-toggle" role="group" aria-label="What the chart shows">
+        <button type="button" data-view="both" aria-pressed="true">Both</button>
+        <button type="button" data-view="saved" aria-pressed="false">Saved</button>
+        <button type="button" data-view="gambled" aria-pressed="false">Gambled</button>
+      </div>
+      <div class="legend">
+        <span id="legend-saved"><i class="swatch swatch-saved" aria-hidden="true"></i>Saved <strong id="legend-saved-amt">$0</strong></span>
+        <span id="legend-gambled"><i class="swatch swatch-gambled" aria-hidden="true"></i>Gambled <strong id="legend-gambled-amt">$0</strong></span>
+      </div>
       <div id="chart" class="chart"></div>
       <div class="chart-labels" id="chart-labels" hidden>
         <span id="chart-start"></span><span id="chart-end"></span>
@@ -65,6 +80,7 @@
     <div class="actions">
       <a class="btn" href="#/add">Add savings</a>
       <a class="btn btn-outline" href="#/urge">Log an urge</a>
+      <a class="btn btn-quiet actions-full" href="#/gambled">I gambled</a>
     </div>
 
     <section class="recent">
@@ -83,7 +99,7 @@
       <h1 class="title" id="entry-title">Add savings</h1>
     </header>
 
-    <p class="muted intro" id="entry-intro" hidden>Noticing an urge is a win. Take a breath, then jot it down.</p>
+    <p class="muted intro" id="entry-intro" hidden></p>
 
     <form id="entry-form" class="card form" novalidate>
       <div class="field">
