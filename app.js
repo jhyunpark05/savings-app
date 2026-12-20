@@ -361,6 +361,7 @@ async function saveEntry(event) {
 /* Milestone celebrations                                              */
 /* ------------------------------------------------------------------ */
 
+const HALF_STEP = 50000;   // every $500 (in cents)
 const SMALL_STEP = 100000; // every $1,000 (in cents)
 const BIG_STEP = 500000;   // every $5,000 (in cents)
 
@@ -391,12 +392,24 @@ function celebrateIfMilestone(before, after) {
     });
     return true;
   }
+  const half = Math.floor(after / HALF_STEP);
+  if (half > Math.floor(before / HALF_STEP)) {
+    showCelebration({
+      emoji: '😤',
+      amount: `${formatMoney(half * HALF_STEP)} saved!`,
+      message: "OMG keep going, I'm almost there!",
+      rain: ['💪', '😤', '💦'],
+      strain: true,
+    });
+    return true;
+  }
   return false;
 }
 
 let celebrateTimer;
-function showCelebration({ emoji, amount, message, rain }) {
+function showCelebration({ emoji, amount, message, rain, strain = false }) {
   $('celebrate-emoji').textContent = emoji;
+  $('celebrate-emoji').classList.toggle('strain', strain);
   $('celebrate-amount').textContent = amount;
   $('celebrate-title').textContent = message;
 
