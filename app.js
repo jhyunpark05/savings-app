@@ -4,7 +4,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.3';
+const APP_VERSION = '1.4';
 
 /* ------------------------------------------------------------------ */
 /* Storage (IndexedDB)                                                 */
@@ -56,8 +56,10 @@ const state = {
   entries: [],        // kept in memory so Backup can open the share menu instantly
   lastBackup: null,   // ISO string
   entryType: 'saved', // 'saved' | 'urge' | 'gambled' for the form screen
-  totalView: 'saved', // 'saved' (everything kept) | 'net' (kept minus gambled)
-  chartView: 'both',  // 'both' | 'saved' | 'gambled'
+  totalView: 'saved', // 'saved' (everything kept) | 'net' (kept − lost + won)
+  chartView: 'all',   // 'all' | 'saved' | 'gambling'
+  betResult: 'open',  // result chosen on the bet form: 'open' | 'lost' | 'won'
+  settleId: null,     // bet being marked as won
 };
 
 async function loadData() {
@@ -67,12 +69,20 @@ async function loadData() {
   state.entries = entries || [];
   state.lastBackup = lastBackup || null;
   if (totalView === 'saved' || totalView === 'net') state.totalView = totalView;
-  if (['both', 'saved', 'gambled'].includes(chartView)) state.chartView = chartView;
+  const cv = { both: 'all', gambled: 'gambling' }[chartView] || chartView;
+  if (['all', 'saved', 'gambling'].includes(cv)) state.chartView = cv;
 }
 
+/* A bet ("gambled" entry): amountCents = what you put in.
+ * status: 'open' (not settled yet) | 'lost' | 'won'. Older entries without a status were losses.
+ * Won bets also have profitCents (what you came out ahead) and settledDate. */
 const isGamble = (e) => e.type === 'gambled';
+const betStatus = (e) => e.status || 'lost';
 function savedCents() { return state.entries.reduce((s, e) => (isGamble(e) ? s : s + e.amountCents), 0); }
-function gambledCents() { return state.entries.reduce((s, e) => (isGamble(e) ? s + e.amountCents : s), 0); }
+// Money out of pocket: lost bets plus open bets (counted until you settle them)
+function lostCents() { return state.entries.reduce((s, e) => (isGamble(e) && betStatus(e) !== 'won' ? s + e.amountCents : s), 0); }
+function openCents() { return state.entries.reduce((s, e) => (isGamble(e) && betStatus(e) === 'open' ? s + e.amountCents : s), 0); }
+function wonCents() { return state.entries.reduce((s, e) => (isGamble(e) && betStatus(e) === 'won' ? s + (e.profitCents || 0) : s), 0); }
 
 /* ------------------------------------------------------------------ */
 /* Helpers                                                             */
@@ -133,7 +143,10 @@ function isValidEntry(e) {
     && (e.type === 'saved' || e.type === 'urge' || e.type === 'gambled')
     && Number.isInteger(e.amountCents) && e.amountCents > 0 && e.amountCents <= MAX_CENTS
     && typeof e.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(e.date) && !isNaN(parseISODate(e.date))
-    && (e.note === undefined || e.note === '' || (typeof e.note === 'string' && e.note.length <= MAX_NOTE));
+    && (e.note === undefined || e.note === '' || (typeof e.note === 'string' && e.note.length <= MAX_NOTE))
+    && (e.status === undefined || (e.type === 'gambled' && ['open', 'lost', 'won'].includes(e.status)))
+    && (e.status !== 'won' || (Number.isInteger(e.profitCents) && e.profitCents >= 0 && e.profitCents <= MAX_CENTS))
+    && (e.settledDate === undefined || (typeof e.settledDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(e.settledDate)));
 }
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -168,24 +181,30 @@ function renderHome() {
   }
 
   renderChart();
+  renderOpenBets();
   renderRecent();
 }
 
 function renderTotal() {
   const saved = savedCents();
-  const gambled = gambledCents();
+  const lost = lostCents();
+  const won = wonCents();
+  const open = openCents();
   const net = state.totalView === 'net';
 
   document.querySelectorAll('#total-toggle button').forEach((b) =>
     b.setAttribute('aria-pressed', String(b.dataset.view === state.totalView)));
 
   $('total-label').textContent = net ? 'Net kept' : "You've kept";
-  $('total').textContent = formatMoney(net ? saved - gambled : saved);
+  $('total').textContent = formatMoney(net ? saved - lost + won : saved);
 
   if (!state.entries.length) {
     $('total-sub').textContent = 'Add your first entry to get started.';
   } else if (net) {
-    $('total-sub').textContent = `${formatMoney(saved)} kept − ${formatMoney(gambled)} gambled`;
+    let text = `${formatMoney(saved)} kept − ${formatMoney(lost)} lost`;
+    if (won) text += ` + ${formatMoney(won)} won`;
+    if (open) text += ` · ${formatMoney(open)} in open bets counts as lost until settled`;
+    $('total-sub').textContent = text;
   } else {
     const first = state.entries.reduce((min, e) => (e.date < min ? e.date : min), state.entries[0].date);
     const n = state.entries.length;
@@ -221,18 +240,30 @@ function renderChart() {
   document.querySelectorAll('#chart-toggle button').forEach((b) =>
     b.setAttribute('aria-pressed', String(b.dataset.view === state.chartView)));
 
-  const showSaved = state.chartView !== 'gambled';
-  const showGambled = state.chartView !== 'saved';
-  const shown = state.entries.filter((e) => (isGamble(e) ? showGambled : showSaved));
+  const showSaved = state.chartView !== 'gambling';
+  const showBets = state.chartView !== 'saved';
+  const totalWon = wonCents();
+  const showWon = showBets && totalWon > 0;
 
   $('legend-saved-amt').textContent = formatMoney(savedCents());
-  $('legend-gambled-amt').textContent = formatMoney(gambledCents());
+  $('legend-lost-amt').textContent = formatMoney(lostCents());
+  $('legend-won-amt').textContent = formatMoney(totalWon);
   $('legend-saved').hidden = !showSaved;
-  $('legend-gambled').hidden = !showGambled;
+  $('legend-lost').hidden = !showBets;
+  $('legend-won').hidden = !showWon;
 
-  if (!shown.length) {
-    $('chart-empty').textContent = state.chartView === 'gambled'
-      ? 'No gambling logged. Nice.' : 'Your chart appears once you add an entry.';
+  // Events placed on the timeline: saved/urges on their date, stakes on the bet date, wins on the day settled
+  const events = [];
+  state.entries.forEach((e) => {
+    if (!isGamble(e)) { if (showSaved) events.push({ date: e.date, k: 's', v: e.amountCents }); return; }
+    if (!showBets) return;
+    if (betStatus(e) === 'won') events.push({ date: e.settledDate || e.date, k: 'w', v: e.profitCents || 0 });
+    else events.push({ date: e.date, k: 'l', v: e.amountCents });
+  });
+
+  if (!events.length) {
+    $('chart-empty').textContent = state.chartView === 'gambling'
+      ? 'No bets logged. Nice.' : 'Your chart appears once you add an entry.';
     $('chart-empty').hidden = false;
     $('chart-note').hidden = true;
     return;
@@ -240,63 +271,61 @@ function renderChart() {
   $('chart-empty').hidden = true;
   $('chart-note').hidden = false;
 
-  // Weekly buckets (weeks start Sunday), from the first entry's week to this week
-  const first = shown.reduce((m, e) => (e.date < m ? e.date : m), shown[0].date);
+  // Weekly buckets (weeks start Sunday), from the first event's week to this week
+  const first = events.reduce((m, e) => (e.date < m ? e.date : m), events[0].date);
   const weeks = [];
   const cur = weekStart(first);
   const end = weekStart(todayISO());
-  while (cur <= end) { weeks.push({ iso: toISO(cur), s: 0, g: 0 }); cur.setDate(cur.getDate() + 7); }
+  while (cur <= end) { weeks.push({ iso: toISO(cur), s: 0, l: 0, w: 0 }); cur.setDate(cur.getDate() + 7); }
   const index = new Map(weeks.map((w, i) => [w.iso, i]));
-  shown.forEach((e) => {
-    const w = weeks[index.get(toISO(weekStart(e.date)))];
-    if (!w) return;
-    if (isGamble(e)) w.g += e.amountCents; else w.s += e.amountCents;
+  events.forEach((ev) => {
+    const wk = weeks[index.get(toISO(weekStart(ev.date)))];
+    if (wk) wk[ev.k] += ev.v;
   });
-  let rs = 0, rg = 0;
-  weeks.forEach((w) => { rs += w.s; rg += w.g; w.rs = rs; w.rg = rg; });
+  let rs = 0, rl = 0, rw = 0;
+  weeks.forEach((wk) => { rs += wk.s; rl += wk.l; rw += wk.w; wk.rs = rs; wk.rl = rl; wk.rw = rw; });
+
+  const series = [];
+  if (showSaved) series.push({ run: 'rs', wk: 's', color: '#111111', dash: null, fill: true, sign: '+', cls: 'chart-amt' });
+  if (showBets) series.push({ run: 'rl', wk: 'l', color: '#8A8A8A', dash: '6 5', fill: false, sign: '−', cls: 'chart-amt-gambled' });
+  if (showWon) series.push({ run: 'rw', wk: 'w', color: '#111111', dash: '1.5 4', fill: false, sign: '+', cls: 'chart-amt-won', suffix: ' won' });
 
   // Layout: real pixels, one column per week; scrolls sideways if needed
-  const COL = 72;
+  const COL = 76;
   const avail = box.clientWidth || 300;
   const W = Math.max(avail, weeks.length * COL);
   const col = W / weeks.length;
   const TOP = 12, PLOT_B = 120;
-  const H = 120 + 20 + (showSaved ? 18 : 0) + (showGambled ? 18 : 0) + 6;
-  const vMax = Math.max(showSaved ? rs : 0, showGambled ? rg : 0, 1);
+  const H = PLOT_B + 20 + series.length * 18 + 6;
+  const vMax = Math.max(1, ...series.map((sr) => weeks[weeks.length - 1][sr.run]));
   const cx = (i) => col * i + col / 2;
   const y = (v) => PLOT_B - (v / vMax) * (PLOT_B - TOP);
 
   const svg = svgEl('svg', {
     width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: 'img',
     'aria-label': `Weekly chart from the week of ${formatDate(weeks[0].iso)}: `
-      + [showSaved && `saved ${formatMoney(rs)}`, showGambled && `gambled ${formatMoney(rg)}`].filter(Boolean).join(', '),
+      + [showSaved && `saved ${formatMoney(rs)}`, showBets && `lost ${formatMoney(rl)}`, showWon && `won ${formatMoney(rw)}`].filter(Boolean).join(', '),
   });
   [PLOT_B, (PLOT_B + TOP) / 2, TOP].forEach((gy) => svg.appendChild(svgEl('line', {
     x1: 0, y1: gy, x2: W, y2: gy, stroke: '#E5E5E5', 'stroke-width': 1,
   })));
-  weeks.forEach((w, i) => svg.appendChild(svgEl('line', {
+  weeks.forEach((wk, i) => svg.appendChild(svgEl('line', {
     x1: cx(i), y1: TOP, x2: cx(i), y2: PLOT_B, stroke: '#F0F0F0', 'stroke-width': 1,
   })));
 
-  const pathFor = (key) => weeks.map((w, i) => `${i ? 'L' : 'M'}${cx(i).toFixed(1)} ${y(w[key]).toFixed(1)}`).join(' ');
-  if (showSaved) {
-    const line = pathFor('rs');
+  series.forEach((sr) => {
+    const line = weeks.map((wk, i) => `${i ? 'L' : 'M'}${cx(i).toFixed(1)} ${y(wk[sr.run]).toFixed(1)}`).join(' ');
     if (weeks.length > 1) {
-      svg.appendChild(svgEl('path', { d: `${line} L${cx(weeks.length - 1)} ${PLOT_B} L${cx(0)} ${PLOT_B} Z`, fill: '#111111', 'fill-opacity': '0.08' }));
-      svg.appendChild(svgEl('path', { d: line, fill: 'none', stroke: '#111111', 'stroke-width': 2.5, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
+      if (sr.fill) svg.appendChild(svgEl('path', { d: `${line} L${cx(weeks.length - 1)} ${PLOT_B} L${cx(0)} ${PLOT_B} Z`, fill: sr.color, 'fill-opacity': '0.08' }));
+      const attrs = { d: line, fill: 'none', stroke: sr.color, 'stroke-width': 2.5, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' };
+      if (sr.dash) attrs['stroke-dasharray'] = sr.dash;
+      svg.appendChild(svgEl('path', attrs));
     }
-    weeks.forEach((w, i) => svg.appendChild(svgEl('circle', {
-      cx: cx(i), cy: y(w.rs), r: w.s ? 4 : 2.5, fill: w.s ? '#111111' : '#FFFFFF', stroke: '#111111', 'stroke-width': 1.5,
+    weeks.forEach((wk, i) => svg.appendChild(svgEl('circle', {
+      cx: cx(i), cy: y(wk[sr.run]), r: wk[sr.wk] ? 4 : 2.5,
+      fill: wk[sr.wk] ? sr.color : '#FFFFFF', stroke: sr.color, 'stroke-width': 1.5,
     })));
-  }
-  if (showGambled && (rg > 0 || !showSaved)) {
-    if (weeks.length > 1) {
-      svg.appendChild(svgEl('path', { d: pathFor('rg'), fill: 'none', stroke: '#8A8A8A', 'stroke-width': 2.5, 'stroke-dasharray': '6 5', 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
-    }
-    weeks.forEach((w, i) => svg.appendChild(svgEl('circle', {
-      cx: cx(i), cy: y(w.rg), r: w.g ? 4 : 2.5, fill: w.g ? '#8A8A8A' : '#FFFFFF', stroke: '#8A8A8A', 'stroke-width': 1.5,
-    })));
-  }
+  });
 
   // Labels under each week: date, then that week's amounts (if any)
   const label = (text, x, yy, cls) => {
@@ -304,11 +333,14 @@ function renderChart() {
     t.textContent = text;
     svg.appendChild(t);
   };
-  weeks.forEach((w, i) => {
+  weeks.forEach((wk, i) => {
     let ly = PLOT_B + 18;
-    label(formatDate(w.iso), cx(i), ly, 'chart-date');
-    if (showSaved) { ly += 18; label(w.s ? `+${formatMoney(w.s)}` : '–', cx(i), ly, w.s ? 'chart-amt' : 'chart-none'); }
-    if (showGambled) { ly += 18; label(w.g ? `−${formatMoney(w.g)}` : '–', cx(i), ly, w.g ? 'chart-amt-gambled' : 'chart-none'); }
+    label(formatDate(wk.iso), cx(i), ly, 'chart-date');
+    series.forEach((sr) => {
+      ly += 18;
+      const v = wk[sr.wk];
+      label(v ? `${sr.sign}${formatMoney(v)}${sr.suffix || ''}` : '–', cx(i), ly, v ? sr.cls : 'chart-none');
+    });
   });
 
   $('chart-note').textContent = W > avail
@@ -316,6 +348,48 @@ function renderChart() {
     : 'Weekly · weeks start Sunday';
   box.appendChild(svg);
   box.scrollLeft = box.scrollWidth; // open on the most recent weeks
+}
+
+function smallBtn(text, onClick, outline) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = outline ? 'chip chip-outline' : 'chip';
+  b.textContent = text;
+  b.addEventListener('click', onClick);
+  return b;
+}
+
+function renderOpenBets() {
+  const list = $('open-list');
+  list.replaceChildren();
+  const open = sortedNewestFirst(state.entries.filter((e) => isGamble(e) && betStatus(e) === 'open'));
+  $('open-bets').hidden = open.length === 0;
+  open.forEach((e) => {
+    const li = document.createElement('li');
+    li.className = 'open-item';
+    const text = document.createElement('div');
+    text.className = 'item-text';
+    const title = document.createElement('p');
+    title.className = 'item-title';
+    title.textContent = e.note || 'Bet placed';
+    const sub = document.createElement('p');
+    sub.className = 'item-sub';
+    sub.textContent = `${formatDate(e.date)} · ${formatMoney(e.amountCents)} bet`;
+    text.append(title, sub);
+    const btns = document.createElement('div');
+    btns.className = 'chip-row';
+    btns.append(smallBtn('Lost', () => markLost(e), true), smallBtn('Won', () => { location.hash = `#/won/${e.id}`; }));
+    li.append(text, btns);
+    list.appendChild(li);
+  });
+}
+
+async function markLost(entry) {
+  const updated = { ...entry, status: 'lost', settledDate: todayISO() };
+  await db.putEntry(updated);
+  await loadData();
+  renderHome();
+  showToast(`Marked ${formatMoney(entry.amountCents)} as lost.`);
 }
 
 function renderRecent() {
@@ -331,16 +405,24 @@ function renderRecent() {
     text.className = 'item-text';
     const title = document.createElement('p');
     title.className = 'item-title';
-    title.textContent = e.note || ENTRY_COPY[e.type].fallbackTitle;
+    title.textContent = e.note || (isGamble(e) ? 'Bet' : ENTRY_COPY[e.type].fallbackTitle);
     const sub = document.createElement('p');
     sub.className = 'item-sub';
-    sub.textContent = `${formatDate(e.date)} · ${ENTRY_COPY[e.type].label}`;
+    const st = isGamble(e) ? betStatus(e) : null;
+    sub.textContent = `${formatDate(e.date)} · ` + (
+      st === 'open' ? 'Open bet'
+        : st === 'won' ? `Won bet (${formatMoney(e.amountCents)} bet)`
+          : st === 'lost' ? 'Lost bet' : ENTRY_COPY[e.type].label);
     text.append(title, sub);
 
     const amount = document.createElement('p');
     amount.className = 'item-amount';
-    amount.textContent = `${isGamble(e) ? '−' : '+'}${formatMoney(e.amountCents)}`;
-    if (isGamble(e)) amount.classList.add('item-amount-gambled');
+    if (st === 'won') {
+      amount.textContent = `+${formatMoney(e.profitCents || 0)}`;
+    } else {
+      amount.textContent = `${isGamble(e) ? '−' : '+'}${formatMoney(e.amountCents)}`;
+      if (isGamble(e)) amount.classList.add('item-amount-gambled');
+    }
 
     const del = document.createElement('button');
     del.type = 'button';
@@ -404,11 +486,11 @@ const ENTRY_COPY = {
     fallbackTitle: 'Urge passed',
   },
   gambled: {
-    title: 'Log a gamble',
-    amount: 'How much did you gamble?',
+    title: 'I placed a bet',
+    amount: 'How much did you bet?',
     date: 'When',
-    note: 'What happened? (optional)',
-    placeholder: 'e.g. Stressful week, ended up betting online',
+    note: 'What was the bet? (optional)',
+    placeholder: 'e.g. Eagles moneyline',
     intro: true,
     introText: "It happens. Being honest here is part of the progress, and your savings are still yours.",
     encourage: false,
@@ -434,9 +516,18 @@ function showEntry(type) {
   document.title = `${c.title} · Savings`;
 
   $('entry-form').reset();
+  $('bet-fields').hidden = type !== 'gambled';
+  setBetResult('open');
   $('entry-date').value = todayISO();
   $('entry-date').max = todayISO();
   $('entry-error').hidden = true;
+}
+
+function setBetResult(result) {
+  state.betResult = result;
+  document.querySelectorAll('#bet-result button').forEach((b) =>
+    b.setAttribute('aria-pressed', String(b.dataset.result === result)));
+  $('profit-field').hidden = result !== 'won';
 }
 
 async function saveEntry(event) {
@@ -466,6 +557,20 @@ async function saveEntry(event) {
     note,
     createdAt: new Date().toISOString(),
   };
+  if (entry.type === 'gambled') {
+    entry.status = state.betResult;
+    if (entry.status !== 'open') entry.settledDate = date;
+    if (entry.status === 'won') {
+      const profit = parseAmountToCents($('entry-profit').value);
+      if (profit === null) {
+        err.textContent = 'Enter how much you came out ahead, like 50 or 12.50.';
+        err.hidden = false;
+        $('entry-profit').focus();
+        return;
+      }
+      entry.profitCents = profit;
+    }
+  }
   try {
     await db.putEntry(entry);
   } catch (e) {
@@ -476,7 +581,9 @@ async function saveEntry(event) {
   const before = savedCents();
   await loadData();
   location.hash = '#/';
-  if (entry.type === 'gambled') {
+  if (entry.type === 'gambled' && entry.status === 'won') {
+    showToast(`Won ${formatMoney(entry.profitCents)}. Walk away while you're ahead.`);
+  } else if (entry.type === 'gambled') {
     showCelebration({
       emoji: '😞',
       amount: `−${formatMoney(cents)}`,
@@ -488,6 +595,50 @@ async function saveEntry(event) {
   } else if (!celebrateIfMilestone(before, savedCents())) {
     showToast(ENTRY_COPY[entry.type].toast(formatMoney(cents)));
   }
+}
+
+/* ------------------------------------------------------------------ */
+/* Mark an open bet as won                                             */
+/* ------------------------------------------------------------------ */
+
+function showWon(id) {
+  const bet = state.entries.find((e) => e.id === id && isGamble(e) && betStatus(e) === 'open');
+  if (!bet) { location.hash = '#/'; return false; }
+  state.settleId = id;
+  document.title = 'You won · Savings';
+  $('won-form').reset();
+  $('won-bet').textContent = `${bet.note || 'Bet'} · ${formatMoney(bet.amountCents)} bet on ${formatDate(bet.date)}`;
+  $('won-date').value = todayISO();
+  $('won-date').max = todayISO();
+  $('won-date').min = bet.date;
+  $('won-error').hidden = true;
+  return true;
+}
+
+async function saveWon(event) {
+  event.preventDefault();
+  const err = $('won-error');
+  const bet = state.entries.find((e) => e.id === state.settleId);
+  const profit = parseAmountToCents($('won-profit').value);
+  const date = $('won-date').value;
+  if (!bet) { location.hash = '#/'; return; }
+  if (profit === null) {
+    err.textContent = 'Enter how much you came out ahead, like 50 or 12.50.';
+    err.hidden = false;
+    $('won-profit').focus();
+    return;
+  }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { err.textContent = 'Choose a date.'; err.hidden = false; return; }
+  try {
+    await db.putEntry({ ...bet, status: 'won', profitCents: profit, settledDate: date < bet.date ? bet.date : date });
+  } catch (e) {
+    err.textContent = "Couldn't save on this device. Please try again.";
+    err.hidden = false;
+    return;
+  }
+  await loadData();
+  location.hash = '#/';
+  showToast(`Won ${formatMoney(profit)}. Walk away while you're ahead.`);
 }
 
 /* ------------------------------------------------------------------ */
@@ -662,6 +813,9 @@ async function importFile(event) {
     date: e.date,
     note: e.note || '',
     createdAt: typeof e.createdAt === 'string' ? e.createdAt.slice(0, 40) : new Date().toISOString(),
+    ...(e.status ? { status: e.status } : {}),
+    ...(e.status === 'won' ? { profitCents: e.profitCents } : {}),
+    ...(e.settledDate ? { settledDate: e.settledDate } : {}),
   }));
   const skipped = data.entries.length - valid.length;
   const existing = new Set(state.entries.map((e) => e.id));
@@ -686,7 +840,7 @@ async function importFile(event) {
 /* ------------------------------------------------------------------ */
 
 function show(screenId) {
-  ['screen-home', 'screen-entry', 'screen-backup'].forEach((id) => { $(id).hidden = id !== screenId; });
+  ['screen-home', 'screen-entry', 'screen-won', 'screen-backup'].forEach((id) => { $(id).hidden = id !== screenId; });
   window.scrollTo(0, 0);
 }
 
@@ -695,6 +849,7 @@ function route() {
   if (hash === '#/add') { showEntry('saved'); show('screen-entry'); }
   else if (hash === '#/urge') { showEntry('urge'); show('screen-entry'); }
   else if (hash === '#/gambled') { showEntry('gambled'); show('screen-entry'); }
+  else if (hash.startsWith('#/won/')) { if (showWon(hash.slice(6))) show('screen-won'); }
   else if (hash === '#/backup') { renderBackup(); show('screen-backup'); }
   else { document.title = 'Savings'; show('screen-home'); renderHome(); }
 }
@@ -705,6 +860,9 @@ function route() {
 
 async function start() {
   $('entry-form').addEventListener('submit', saveEntry);
+  $('won-form').addEventListener('submit', saveWon);
+  document.querySelectorAll('#bet-result button').forEach((b) =>
+    b.addEventListener('click', () => setBetResult(b.dataset.result)));
   $('backup-btn').addEventListener('click', backUpNow);
   $('import-btn').addEventListener('click', () => $('import-input').click());
   $('import-input').addEventListener('change', importFile);

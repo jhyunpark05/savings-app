@@ -57,15 +57,16 @@
     </section>
 
     <section class="card chart-card">
-      <h2>Saved vs. gambled</h2>
+      <h2>Saved vs. bets</h2>
       <div class="segmented segmented-wide" id="chart-toggle" role="group" aria-label="What the chart shows">
-        <button type="button" data-view="both" aria-pressed="true">Both</button>
+        <button type="button" data-view="all" aria-pressed="true">All</button>
         <button type="button" data-view="saved" aria-pressed="false">Saved</button>
-        <button type="button" data-view="gambled" aria-pressed="false">Gambled</button>
+        <button type="button" data-view="gambling" aria-pressed="false">Bets</button>
       </div>
       <div class="legend">
         <span id="legend-saved"><i class="swatch swatch-saved" aria-hidden="true"></i>Saved <strong id="legend-saved-amt">$0</strong></span>
-        <span id="legend-gambled"><i class="swatch swatch-gambled" aria-hidden="true"></i>Gambled <strong id="legend-gambled-amt">$0</strong></span>
+        <span id="legend-lost"><i class="swatch swatch-gambled" aria-hidden="true"></i>Lost <strong id="legend-lost-amt">$0</strong></span>
+        <span id="legend-won"><i class="swatch swatch-won" aria-hidden="true"></i>Won <strong id="legend-won-amt">$0</strong></span>
       </div>
       <div id="chart" class="chart"></div>
       <p class="muted small" id="chart-empty">Your chart appears once you add an entry.</p>
@@ -75,8 +76,14 @@
     <div class="actions">
       <a class="btn" href="#/add"><span class="btn-emoji" aria-hidden="true">💵</span>Add savings</a>
       <a class="btn btn-outline" href="#/urge"><span class="btn-emoji" aria-hidden="true">😮‍💨</span>Log an urge</a>
-      <a class="btn btn-quiet actions-full" href="#/gambled"><span class="btn-emoji" aria-hidden="true">🫏</span>I gambled</a>
+      <a class="btn btn-quiet actions-full" href="#/gambled"><span class="btn-emoji" aria-hidden="true">🫏</span>I placed a bet</a>
     </div>
+
+    <section class="recent" id="open-bets" hidden>
+      <h2>Open bets</h2>
+      <p class="muted small">Counted as lost until you settle them.</p>
+      <ul id="open-list" class="list"></ul>
+    </section>
 
     <section class="recent">
       <h2>Recent</h2>
@@ -107,6 +114,22 @@
           <input id="entry-amount" inputmode="decimal" autocomplete="off" placeholder="0" enterkeyhint="done">
         </div>
       </div>
+      <div class="field" id="bet-fields" hidden>
+        <span class="field-label" id="bet-result-label">Result</span>
+        <div class="segmented segmented-wide" id="bet-result" role="group" aria-labelledby="bet-result-label">
+          <button type="button" data-result="open" aria-pressed="true">Not settled</button>
+          <button type="button" data-result="lost" aria-pressed="false">Lost</button>
+          <button type="button" data-result="won" aria-pressed="false">Won</button>
+        </div>
+        <div class="field" id="profit-field" hidden>
+          <label for="entry-profit">How much did you profit?</label>
+          <div class="amount-wrap amount-wrap-small">
+            <span aria-hidden="true">$</span>
+            <input id="entry-profit" inputmode="decimal" autocomplete="off" placeholder="0" enterkeyhint="done">
+          </div>
+          <p class="muted small">Just what you came out ahead, not counting the money you bet.</p>
+        </div>
+      </div>
       <div class="field">
         <label for="entry-date" id="entry-date-label">Date</label>
         <input id="entry-date" type="date">
@@ -121,6 +144,34 @@
     <p class="muted center" id="entry-encourage">Every dollar you keep counts.</p>
     <div class="spacer"></div>
     <button class="btn btn-big" type="submit" form="entry-form">Save</button>
+  </main>
+
+  <!-- ============ MARK A BET AS WON ============ -->
+  <main id="screen-won" class="screen" hidden>
+    <header class="topbar topbar-left">
+      <a class="icon-btn" href="#/" aria-label="Back to home">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+      </a>
+      <h1 class="title">You won</h1>
+    </header>
+    <p class="muted intro" id="won-bet"></p>
+    <form id="won-form" class="card form" novalidate>
+      <div class="field">
+        <label for="won-profit">How much did you profit?</label>
+        <div class="amount-wrap">
+          <span aria-hidden="true">$</span>
+          <input id="won-profit" inputmode="decimal" autocomplete="off" placeholder="0" enterkeyhint="done">
+        </div>
+        <p class="muted small">Just what you came out ahead, not counting the money you bet.</p>
+      </div>
+      <div class="field">
+        <label for="won-date">When it paid out</label>
+        <input id="won-date" type="date">
+      </div>
+      <p class="error" id="won-error" role="alert" hidden></p>
+    </form>
+    <div class="spacer"></div>
+    <button class="btn btn-big" type="submit" form="won-form">Save</button>
   </main>
 
   <!-- ============ BACKUP ============ -->

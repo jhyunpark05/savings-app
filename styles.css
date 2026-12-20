@@ -160,6 +160,27 @@ h2 { font-size: 16px; font-weight: 600; }
 .legend strong { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
 .swatch { display: inline-block; width: 16px; height: 0; border-top: 3px solid var(--ink); border-radius: 2px; }
 .swatch-gambled { border-top: 3px dashed #8A8A8A; }
+.swatch-won { border-top: 0; height: 3px; background: repeating-linear-gradient(90deg, var(--ink) 0 3px, transparent 3px 6px); }
+.chart-amt-won { font-size: 12px; font-weight: 600; fill: var(--ink); }
+
+/* Open bets */
+.open-item { flex-wrap: wrap; padding-right: 10px !important; }
+.chip-row { display: flex; gap: 8px; flex: none; }
+.chip {
+  appearance: none;
+  min-height: 40px;
+  min-width: 64px;
+  padding: 0 14px;
+  border: 1.5px solid var(--ink);
+  border-radius: 12px;
+  background: var(--ink);
+  color: #FFFFFF;
+  font: 600 14px var(--font);
+  cursor: pointer;
+}
+.chip-outline { background: var(--card); color: var(--ink); }
+.field-label { font-size: 14px; font-weight: 500; color: var(--muted); }
+.amount-wrap-small span, .amount-wrap-small input { font-size: 32px; }
 
 
 /* ---------- buttons ---------- */
