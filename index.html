@@ -32,9 +32,8 @@
   </div>
 
   <!-- ============ HOME ============ -->
-  <main id="screen-home" class="screen">
+  <main id="screen-home" class="screen has-tabs">
     <header class="hello">
-      <a class="diary-pill" href="#/diary"><span aria-hidden="true">📖</span>Diary</a>
       <h1 class="greeting" id="greeting">Hello.</h1>
       <p class="greeting-sub" id="greeting-sub">Let's do better every day.</p>
     </header>
@@ -60,6 +59,30 @@
       <p class="muted small" id="total-sub">Add your first entry to get started.</p>
     </section>
 
+    <div class="actions">
+      <a class="btn btn-saved" href="#/add"><span class="btn-emoji" aria-hidden="true">💵</span>Add savings</a>
+      <a class="btn btn-urge" href="#/urge"><span class="btn-emoji" aria-hidden="true">😮‍💨</span>Log an urge</a>
+      <a class="btn btn-quiet btn-bet" href="#/gambled"><span class="btn-emoji" aria-hidden="true">🫏</span>I placed a bet</a>
+      <a class="btn btn-quiet btn-spent" href="#/spent"><span class="btn-emoji" aria-hidden="true">💸</span>I spent money</a>
+    </div>
+
+    <button class="pep" id="pep" type="button" aria-label="Pep talk. Tap for another one.">
+      <span class="pep-text" id="pep-text"></span>
+      <span class="pep-more" aria-hidden="true">Tap for another</span>
+    </button>
+
+    <section class="recent" id="open-bets" hidden>
+      <h2>Open bets</h2>
+      <p class="muted small">Counted as lost until you settle them.</p>
+      <ul id="open-list" class="list"></ul>
+    </section>
+
+  </main>
+
+
+  <!-- ============ ACTIVITY ============ -->
+  <main id="screen-activity" class="screen has-tabs" hidden>
+    <header class="topbar"><h1 class="title">Activity</h1></header>
     <section class="card chart-card">
       <h2>Saved vs. gambling</h2>
       <div class="segmented segmented-wide" id="chart-toggle" role="group" aria-label="What the chart shows">
@@ -75,24 +98,6 @@
       <div id="chart" class="chart"></div>
       <p class="muted small" id="chart-empty">Your chart appears once you add an entry.</p>
       <p class="muted small chart-note" id="chart-note"></p>
-    </section>
-
-    <button class="pep" id="pep" type="button" aria-label="Pep talk. Tap for another one.">
-      <span class="pep-text" id="pep-text"></span>
-      <span class="pep-more" aria-hidden="true">Tap for another</span>
-    </button>
-
-    <div class="actions">
-      <a class="btn btn-saved" href="#/add"><span class="btn-emoji" aria-hidden="true">💵</span>Add savings</a>
-      <a class="btn btn-urge" href="#/urge"><span class="btn-emoji" aria-hidden="true">😮‍💨</span>Log an urge</a>
-      <a class="btn btn-quiet btn-bet" href="#/gambled"><span class="btn-emoji" aria-hidden="true">🫏</span>I placed a bet</a>
-      <a class="btn btn-quiet btn-spent" href="#/spent"><span class="btn-emoji" aria-hidden="true">💸</span>I spent money</a>
-    </div>
-
-    <section class="recent" id="open-bets" hidden>
-      <h2>Open bets</h2>
-      <p class="muted small">Counted as lost until you settle them.</p>
-      <ul id="open-list" class="list"></ul>
     </section>
 
     <section class="recent">
@@ -233,7 +238,7 @@
   </main>
 
   <!-- ============ DIARY ============ -->
-  <main id="screen-diary" class="screen" hidden>
+  <main id="screen-diary" class="screen has-tabs" hidden>
     <header class="topbar topbar-left">
       <a class="icon-btn" href="#/" aria-label="Back to home">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
@@ -265,7 +270,7 @@
   <!-- ============ BACKUP ============ -->
   <main id="screen-backup" class="screen" hidden>
     <header class="topbar topbar-left">
-      <a class="icon-btn" href="#/" aria-label="Back to home">
+      <a class="icon-btn" href="#/activity" aria-label="Back to activity">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
       </a>
       <h1 class="title">Your data</h1>
@@ -303,5 +308,11 @@
     <p class="muted small center">Tip: set a weekly iPhone Reminder so backups become a habit.</p>
   </main>
 
+
+  <nav class="tabbar" id="tabbar" aria-label="Sections">
+    <a href="#/" data-tab="home"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg><span>Home</span></a>
+    <a href="#/activity" data-tab="activity"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/></svg><span>Activity</span></a>
+    <a href="#/diary" data-tab="diary"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11"/></svg><span>Diary</span></a>
+  </nav>
 </body>
 </html>

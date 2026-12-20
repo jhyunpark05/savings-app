@@ -38,10 +38,14 @@ Cloudflare's screens change from time to time. If they don't match these steps, 
 - The app reminds you after 7 days. A weekly iPhone Reminder helps too.
 - To restore: save the file from your email to Files, then **Import a backup file**.
 
+## Layout
+
+Three tabs at the bottom: **Home** (total, buttons, pep talk, open bets), **Activity** (chart, recent entries, backup link) and **Diary** (devotionals). `…/#/activity` opens Activity.
+
 ## Devotionals & diary
 
 - A **daily devotional** is ready every night at **9 PM** (your phone's time), and a **weekly** one at 9 PM on **Sunday**.
-- Each shows what you kept and lost in that period, a short reading, a mood check, and a few questions. Answers are saved in the **Diary** (top right of Home).
+- Each shows what you kept and lost in that period, a short reading, a mood check, and a few questions. Answers are saved in the **Diary** tab.
 - The app can't send notifications on its own (that would need a server). Instead, the devotional opens automatically the first time you open the app after 9 PM. For the nudge, add two repeating iPhone Reminders: "Daily devotional" at 9 PM daily and "Weekly devotional" at 9 PM on Sundays.
 - Diary entries are included in backups.
 

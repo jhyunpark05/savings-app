@@ -949,7 +949,8 @@ function periodLabel(p) {
 function renderDevoBanners() {
   const box = $('devo-banners');
   box.replaceChildren();
-  dueDevotionals().forEach((p) => {
+  const due = dueDevotionals();
+  [...due.slice(0, 1)].forEach((p) => {
     const a = document.createElement('a');
     a.className = `devo-banner devo-${p.kind}`;
     a.href = `#/reflect/${p.kind}`;
@@ -965,9 +966,14 @@ function renderDevoBanners() {
       ? "This week's devotional is ready"
       : isTonight ? "Tonight's devotional is ready" : "Last night's devotional is waiting";
     const sub = document.createElement('span');
-    sub.textContent = p.kind === 'weekly' ? 'Look back on the whole week' : 'Take two minutes to check in';
+    sub.textContent = due.length > 1 ? 'Plus 1 more waiting in your Diary'
+      : p.kind === 'weekly' ? 'Look back on the whole week' : 'Take two minutes to check in';
     txt.append(t, sub);
-    a.append(icon, txt);
+    const chev = document.createElement('span');
+    chev.className = 'devo-chev';
+    chev.setAttribute('aria-hidden', 'true');
+    chev.textContent = '›';
+    a.append(icon, txt, chev);
     box.appendChild(a);
   });
 }
@@ -1296,7 +1302,12 @@ async function importFile(event) {
 /* ------------------------------------------------------------------ */
 
 function show(screenId) {
-  ['screen-home', 'screen-entry', 'screen-won', 'screen-backup', 'screen-reflect', 'screen-diary'].forEach((id) => { $(id).hidden = id !== screenId; });
+  ['screen-home', 'screen-activity', 'screen-entry', 'screen-won', 'screen-backup', 'screen-reflect', 'screen-diary'].forEach((id) => { $(id).hidden = id !== screenId; });
+  const tab = { 'screen-home': 'home', 'screen-activity': 'activity', 'screen-diary': 'diary' }[screenId];
+  $('tabbar').hidden = !tab;
+  document.querySelectorAll('#tabbar a').forEach((a) => {
+    if (a.dataset.tab === tab) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+  });
   window.scrollTo(0, 0);
 }
 
@@ -1308,6 +1319,7 @@ function route() {
   else if (hash === '#/spent') { showEntry('spent'); show('screen-entry'); }
   else if (hash.startsWith('#/won/')) { if (showWon(hash.slice(6))) show('screen-won'); }
   else if (hash === '#/backup') { renderBackup(); show('screen-backup'); }
+  else if (hash === '#/activity') { document.title = 'Activity · Savings'; show('screen-activity'); renderChart(); renderRecent(); }
   else if (hash === '#/diary') { renderDiary(); show('screen-diary'); }
   else if (hash === '#/reflect/daily' || hash === '#/reflect/weekly') { if (showReflect(hash.slice(10))) show('screen-reflect'); }
   else { document.title = 'Savings'; show('screen-home'); renderHome(); }
@@ -1338,7 +1350,7 @@ async function start() {
   let resizeTimer;
   window.addEventListener('resize', () => {
     clearTimeout(resizeTimer);
-    resizeTimer = setTimeout(() => { if (!$('screen-home').hidden) renderChart(); }, 150);
+    resizeTimer = setTimeout(() => { if (!$('screen-activity').hidden) renderChart(); }, 150);
   });
 
   try {
