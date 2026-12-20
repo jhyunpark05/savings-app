@@ -179,6 +179,7 @@ h2 { font-size: 16px; font-weight: 600; }
   cursor: pointer;
 }
 .btn:active { opacity: 0.85; }
+.btn-emoji { font-size: 18px; line-height: 1; margin-right: 8px; }
 .btn-outline { background: var(--card); color: var(--ink); }
 .btn-quiet { background: transparent; color: var(--muted); border-color: var(--line); min-height: 44px; font-weight: 500; }
 .actions-full { grid-column: 1 / -1; }
