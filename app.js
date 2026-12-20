@@ -4,7 +4,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.11';
+const APP_VERSION = '1.12';
 
 /* ------------------------------------------------------------------ */
 /* Storage (IndexedDB)                                                 */

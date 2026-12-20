@@ -40,7 +40,7 @@ Cloudflare's screens change from time to time. If they don't match these steps, 
 
 ## Layout
 
-Three tabs at the bottom: **Home** (total, buttons, pep talk, open bets), **Activity** (chart, recent entries, backup link) and **Diary** (devotionals). `…/#/activity` opens Activity.
+Three tabs at the bottom: **Home** (total, buttons, pep talk, open bets, and Backup & restore + version at the bottom), **Activity** (chart, recent entries) and **Diary** (devotionals). `…/#/activity` opens Activity.
 
 ## Devotionals & diary
 
