@@ -4,7 +4,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.7';
+const APP_VERSION = '1.8';
 
 /* ------------------------------------------------------------------ */
 /* Storage (IndexedDB)                                                 */
@@ -205,7 +205,10 @@ function renderTotal() {
     b.setAttribute('aria-pressed', String(b.dataset.view === state.totalView)));
 
   $('total-label').textContent = net ? 'Net kept' : "You've kept";
-  $('total').textContent = formatMoney(net ? saved - lost + won : saved);
+  const shown = net ? saved - lost + won : saved;
+  $('total').textContent = formatMoney(shown);
+  $('total').classList.toggle('total-up', shown > 0);
+  $('total').classList.toggle('total-down', shown < 0);
 
   if (!state.entries.length) {
     $('total-sub').textContent = 'Add your first entry to get started.';

@@ -435,3 +435,7 @@ textarea { resize: none; }
 [data-kind] .segmented button[aria-pressed="true"] { color: var(--accent); }
 [data-kind] input:focus-visible, [data-kind] textarea:focus-visible,
 [data-kind] button:focus-visible, [data-kind] a:focus-visible { outline-color: var(--accent); }
+
+/* Big total: green when ahead, red when behind */
+.total-up { color: var(--saved); }
+.total-down { color: var(--lost); }
