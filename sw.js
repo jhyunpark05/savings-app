@@ -1,9 +1,10 @@
 /* Service worker: lets the app open without internet.
- * Network-first: when online you always get the newest version of the app files;
+ * Network-first: when online you always get the newest version of the app files
+ * (it skips the browser's 10-minute file cache, so updates show on the next open);
  * when offline the saved copy is used. Your entries are NOT stored here
  * (they live in IndexedDB) and nothing is ever sent anywhere.
  */
-const CACHE = 'savings-app-v8';
+const CACHE = 'savings-app-v9';
 const APP_FILES = [
   './',
   './index.html',
@@ -16,7 +17,7 @@ const APP_FILES = [
 ];
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(APP_FILES)).then(() => self.skipWaiting()));
+  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(APP_FILES.map((f) => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (event) => {
@@ -32,7 +33,7 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
 
   event.respondWith(
-    fetch(req)
+    fetch(req, { cache: 'no-cache' })
       .then((res) => {
         if (res.ok) {
           const copy = res.clone();
