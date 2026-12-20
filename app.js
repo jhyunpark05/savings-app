@@ -4,7 +4,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.9';
+const APP_VERSION = '1.10';
 
 /* ------------------------------------------------------------------ */
 /* Storage (IndexedDB)                                                 */
@@ -233,6 +233,7 @@ async function setTotalView(view) {
 async function setChartView(view) {
   state.chartView = view;
   renderChart();
+  renderRecent();
   db.setMeta('chartView', view).catch(() => {});
 }
 
@@ -414,7 +415,15 @@ async function markLost(entry) {
 function renderRecent() {
   const list = $('recent-list');
   list.replaceChildren();
-  const recent = sortedNewestFirst(state.entries).slice(0, 10);
+  // Follows the chart toggle: Saved = savings + urges; Gambling = bets (open/lost/won) + spent money
+  const matches = (e) => state.chartView === 'all'
+    || (state.chartView === 'gambling' ? isGamble(e) : !isGamble(e));
+  const recent = sortedNewestFirst(state.entries.filter(matches)).slice(0, 10);
+  $('recent-empty').textContent = state.chartView === 'gambling' && state.entries.length
+    ? 'No gambling logged. Nice.'
+    : state.chartView === 'saved' && state.entries.length
+      ? 'No savings or urges logged yet.'
+      : 'Nothing here yet. Every entry adds up.';
   $('recent-empty').hidden = recent.length > 0;
 
   recent.forEach((e) => {
