@@ -303,6 +303,9 @@ textarea { resize: none; }
 .celebrate-emoji.strain {
   animation: strain 0.12s linear 0.3s 16, puff 0.6s ease-out 2.2s 1;
 }
+.celebrate-emoji.sad {
+  animation: droop 1.4s ease-in-out 0.3s 1 forwards, sigh 2.4s ease-in-out 1.7s infinite;
+}
 .celebrate-amount {
   font-family: var(--font-display);
   font-size: 32px;
@@ -339,6 +342,16 @@ textarea { resize: none; }
 }
 @keyframes puff {
   50% { transform: scale(1.25); }
+}
+@keyframes droop {
+  0% { transform: translateY(-10px) rotate(0); }
+  40% { transform: translateY(6px) rotate(-6deg); }
+  70% { transform: translateY(2px) rotate(4deg); }
+  100% { transform: translateY(10px) rotate(-3deg) scale(0.96); }
+}
+@keyframes sigh {
+  0%, 100% { transform: translateY(10px) rotate(-3deg) scale(0.96); }
+  50% { transform: translateY(14px) rotate(-3deg) scale(0.93); }
 }
 @keyframes fall {
   from { transform: translateY(0) rotate(0); }

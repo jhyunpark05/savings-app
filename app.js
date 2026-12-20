@@ -472,7 +472,16 @@ async function saveEntry(event) {
   const before = savedCents();
   await loadData();
   location.hash = '#/';
-  if (!celebrateIfMilestone(before, savedCents())) {
+  if (entry.type === 'gambled') {
+    showCelebration({
+      emoji: '😞',
+      amount: `−${formatMoney(cents)}`,
+      message: 'fail... do better',
+      rain: ['💸'],
+      mood: 'sad',
+      button: 'Got it',
+    });
+  } else if (!celebrateIfMilestone(before, savedCents())) {
     showToast(ENTRY_COPY[entry.type].toast(formatMoney(cents)));
   }
 }
@@ -523,9 +532,11 @@ function celebrateIfMilestone(before, after) {
 }
 
 let celebrateTimer;
-function showCelebration({ emoji, amount, message, rain, strain = false }) {
+function showCelebration({ emoji, amount, message, rain, strain = false, mood = '', button = 'Keep going' }) {
   $('celebrate-emoji').textContent = emoji;
   $('celebrate-emoji').classList.toggle('strain', strain);
+  $('celebrate-emoji').classList.toggle('sad', mood === 'sad');
+  $('celebrate-close').textContent = button;
   $('celebrate-amount').textContent = amount;
   $('celebrate-title').textContent = message;
 
