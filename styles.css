@@ -55,6 +55,8 @@ h2 { font-size: 16px; font-weight: 600; }
   align-items: center;
   min-height: 44px;
 }
+.greeting { color: var(--muted); font-size: 16px; line-height: 22px; padding: 11px 0; }
+.text-link { align-self: center; color: var(--muted); font-size: 14px; padding: 12px; text-decoration: underline; text-underline-offset: 3px; }
 .topbar-left { justify-content: flex-start; gap: 8px; }
 .title { font-family: var(--font-display); font-size: 24px; font-weight: 600; }
 

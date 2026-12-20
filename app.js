@@ -147,7 +147,8 @@ function svgEl(name, attrs) {
 
 function renderHome() {
   const hour = new Date().getHours();
-  $('greeting').textContent = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
+  const part = hour < 12 ? 'morning' : hour < 18 ? 'afternoon' : 'evening';
+  $('greeting').textContent = `Good ${part} degenerate, let's do better every day`;
 
   renderTotal();
 
