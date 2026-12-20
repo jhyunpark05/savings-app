@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Savings</title>
+  <meta name="theme-color" content="#F5F5F5">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Savings">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+
+  <!-- ============ HOME ============ -->
+  <main id="screen-home" class="screen">
+    <header class="topbar">
+      <p class="muted" id="greeting">Hello</p>
+      <a class="icon-btn" href="#/backup" aria-label="Backup and data">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M5 21h14"/></svg>
+      </a>
+    </header>
+
+    <div class="banner" id="backup-banner" hidden>
+      <p id="backup-banner-text"></p>
+      <a class="btn btn-small" href="#/backup">Back up</a>
+    </div>
+
+    <p class="toast" id="toast" role="status" hidden></p>
+
+    <section class="card total-card">
+      <p class="muted">You've kept</p>
+      <p class="total" id="total">$0</p>
+      <p class="muted small" id="total-sub">Add your first entry to get started.</p>
+    </section>
+
+    <section class="card chart-card">
+      <h2>Savings over time</h2>
+      <div id="chart" class="chart"></div>
+      <div class="chart-labels" id="chart-labels" hidden>
+        <span id="chart-start"></span><span id="chart-end"></span>
+      </div>
+      <p class="muted small" id="chart-empty">Your chart appears once you have entries on two different days.</p>
+    </section>
+
+    <div class="actions">
+      <a class="btn" href="#/add">Add savings</a>
+      <a class="btn btn-outline" href="#/urge">Log an urge</a>
+    </div>
+
+    <section class="recent">
+      <h2>Recent</h2>
+      <ul id="recent-list" class="list"></ul>
+      <p class="muted small" id="recent-empty">Nothing here yet. Every entry adds up.</p>
+    </section>
+  </main>
+
+  <!-- ============ ADD SAVINGS / LOG AN URGE ============ -->
+  <main id="screen-entry" class="screen" hidden>
+    <header class="topbar topbar-left">
+      <a class="icon-btn" href="#/" aria-label="Back to home">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+      </a>
+      <h1 class="title" id="entry-title">Add savings</h1>
+    </header>
+
+    <p class="muted intro" id="entry-intro" hidden>Noticing an urge is a win. Take a breath, then jot it down.</p>
+
+    <form id="entry-form" class="card form" novalidate>
+      <div class="field">
+        <label for="entry-amount" id="entry-amount-label">How much would you have spent?</label>
+        <div class="amount-wrap">
+          <span aria-hidden="true">$</span>
+          <input id="entry-amount" inputmode="decimal" autocomplete="off" placeholder="0" enterkeyhint="done">
+        </div>
+      </div>
+      <div class="field">
+        <label for="entry-date" id="entry-date-label">Date</label>
+        <input id="entry-date" type="date">
+      </div>
+      <div class="field">
+        <label for="entry-note" id="entry-note-label">Note (optional)</label>
+        <textarea id="entry-note" rows="3" maxlength="500"></textarea>
+      </div>
+      <p class="error" id="entry-error" role="alert" hidden></p>
+    </form>
+
+    <p class="muted center" id="entry-encourage">Every dollar you keep counts.</p>
+    <div class="spacer"></div>
+    <button class="btn btn-big" type="submit" form="entry-form">Save</button>
+  </main>
+
+  <!-- ============ BACKUP ============ -->
+  <main id="screen-backup" class="screen" hidden>
+    <header class="topbar topbar-left">
+      <a class="icon-btn" href="#/" aria-label="Back to home">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+      </a>
+      <h1 class="title">Your data</h1>
+    </header>
+
+    <section class="banner banner-info">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
+      <p>Everything stays on this iPhone. Nothing is sent anywhere unless you choose to back it up.</p>
+    </section>
+
+    <section class="card stack">
+      <div>
+        <h2>Back up to Gmail</h2>
+        <p class="muted small" id="last-backup">No backups yet</p>
+      </div>
+      <ol class="steps">
+        <li>Tap <strong>Back up now</strong></li>
+        <li>Choose <strong>Gmail</strong> in the share menu</li>
+        <li>Send it to yourself</li>
+      </ol>
+      <button class="btn" id="backup-btn" type="button">Back up now</button>
+      <p class="muted small" id="backup-status" role="status"></p>
+    </section>
+
+    <section class="card stack">
+      <div>
+        <h2>Restore</h2>
+        <p class="muted small">New phone? Save the backup file from your email to Files, then pick it here. Entries you already have are kept.</p>
+      </div>
+      <button class="btn btn-outline" id="import-btn" type="button">Import a backup file</button>
+      <input type="file" id="import-input" class="visually-hidden" accept=".json,application/json" tabindex="-1" aria-hidden="true">
+      <p class="muted small" id="import-status" role="status"></p>
+    </section>
+
+    <p class="muted small center">Tip: set a weekly iPhone Reminder so backups become a habit.</p>
+  </main>
+
+</body>
+</html>
