@@ -4,7 +4,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.6';
+const APP_VERSION = '1.7';
 
 /* ------------------------------------------------------------------ */
 /* Storage (IndexedDB)                                                 */
@@ -540,6 +540,7 @@ function showEntry(type) {
 
   $('entry-form').reset();
   $('bet-fields').hidden = type !== 'gambled';
+  $('screen-entry').dataset.kind = { saved: 'saved', urge: 'urge', spent: 'spent', gambled: 'open' }[type];
   setBetResult('open');
   $('entry-date').value = todayISO();
   $('entry-date').max = todayISO();
@@ -551,6 +552,7 @@ function setBetResult(result) {
   document.querySelectorAll('#bet-result button').forEach((b) =>
     b.setAttribute('aria-pressed', String(b.dataset.result === result)));
   $('profit-field').hidden = result !== 'won';
+  if (state.entryType === 'gambled') $('screen-entry').dataset.kind = result; // open | lost | won
 }
 
 async function saveEntry(event) {

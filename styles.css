@@ -420,3 +420,18 @@ textarea { resize: none; }
 .btn-urge { background: var(--urge-tint); border-color: var(--urge); color: var(--urge); }
 .btn-bet { background: var(--bet-tint); border-color: var(--bet); color: var(--bet); }
 .btn-spent { background: var(--lost-tint); border-color: var(--lost); color: var(--lost); }
+
+/* Each form takes the color of the entry type you picked */
+[data-kind="saved"] { --accent: var(--saved); --accent-tint: var(--saved-tint); }
+[data-kind="urge"]  { --accent: var(--urge);  --accent-tint: var(--urge-tint); }
+[data-kind="open"]  { --accent: var(--bet);   --accent-tint: var(--bet-tint); }
+[data-kind="lost"], [data-kind="spent"] { --accent: var(--lost); --accent-tint: var(--lost-tint); }
+[data-kind="won"]   { --accent: var(--won);   --accent-tint: var(--won-tint); }
+[data-kind] .btn-big { background: var(--accent); border-color: var(--accent); }
+[data-kind] .amount-wrap { border-bottom-color: var(--accent); }
+[data-kind] .amount-wrap span, [data-kind] .amount-wrap input { color: var(--accent); }
+[data-kind] .amount-wrap input::placeholder { color: var(--accent); opacity: 0.45; }
+[data-kind] .title { color: var(--accent); }
+[data-kind] .segmented button[aria-pressed="true"] { color: var(--accent); }
+[data-kind] input:focus-visible, [data-kind] textarea:focus-visible,
+[data-kind] button:focus-visible, [data-kind] a:focus-visible { outline-color: var(--accent); }
