@@ -201,6 +201,16 @@ async function setChartView(view) {
   db.setMeta('chartView', view).catch(() => {});
 }
 
+function weekStart(iso) {
+  const d = parseISODate(iso);
+  d.setDate(d.getDate() - d.getDay()); // back to Sunday
+  return d;
+}
+function toISO(d) {
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
 function renderChart() {
   const box = $('chart');
   box.replaceChildren();
@@ -211,78 +221,97 @@ function renderChart() {
   const showGambled = state.chartView !== 'saved';
   const shown = state.entries.filter((e) => (isGamble(e) ? showGambled : showSaved));
 
-  // Totals for the legend (always the full amounts)
   $('legend-saved-amt').textContent = formatMoney(savedCents());
   $('legend-gambled-amt').textContent = formatMoney(gambledCents());
   $('legend-saved').hidden = !showSaved;
   $('legend-gambled').hidden = !showGambled;
 
-  // Per-day amounts for each line
-  const savedByDay = new Map();
-  const gambledByDay = new Map();
-  shown.forEach((e) => {
-    const m = isGamble(e) ? gambledByDay : savedByDay;
-    m.set(e.date, (m.get(e.date) || 0) + e.amountCents);
-  });
-  const days = [...new Set([...savedByDay.keys(), ...gambledByDay.keys()])].sort();
-
-  if (days.length < 2) {
+  if (!shown.length) {
     $('chart-empty').textContent = state.chartView === 'gambled'
-      ? (shown.length ? 'This chart appears once gambling is logged on two different days.' : 'No gambling logged. Nice.')
-      : 'Your chart appears once you have entries on two different days.';
+      ? 'No gambling logged. Nice.' : 'Your chart appears once you add an entry.';
     $('chart-empty').hidden = false;
-    $('chart-labels').hidden = true;
+    $('chart-note').hidden = true;
     return;
   }
   $('chart-empty').hidden = true;
-  $('chart-labels').hidden = false;
+  $('chart-note').hidden = false;
 
-  // Running totals across the same days, so both lines share one timeline
+  // Weekly buckets (weeks start Sunday), from the first entry's week to this week
+  const first = shown.reduce((m, e) => (e.date < m ? e.date : m), shown[0].date);
+  const weeks = [];
+  const cur = weekStart(first);
+  const end = weekStart(todayISO());
+  while (cur <= end) { weeks.push({ iso: toISO(cur), s: 0, g: 0 }); cur.setDate(cur.getDate() + 7); }
+  const index = new Map(weeks.map((w, i) => [w.iso, i]));
+  shown.forEach((e) => {
+    const w = weeks[index.get(toISO(weekStart(e.date)))];
+    if (!w) return;
+    if (isGamble(e)) w.g += e.amountCents; else w.s += e.amountCents;
+  });
   let rs = 0, rg = 0;
-  const points = days.map((d) => {
-    rs += savedByDay.get(d) || 0;
-    rg += gambledByDay.get(d) || 0;
-    return { t: parseISODate(d).getTime(), s: rs, g: rg };
-  });
+  weeks.forEach((w) => { rs += w.s; rg += w.g; w.rs = rs; w.rg = rg; });
 
-  const W = 300, H = 130, PAD = 6;
-  const t0 = points[0].t, t1 = points[points.length - 1].t;
+  // Layout: real pixels, one column per week; scrolls sideways if needed
+  const COL = 72;
+  const avail = box.clientWidth || 300;
+  const W = Math.max(avail, weeks.length * COL);
+  const col = W / weeks.length;
+  const TOP = 12, PLOT_B = 120;
+  const H = 120 + 20 + (showSaved ? 18 : 0) + (showGambled ? 18 : 0) + 6;
   const vMax = Math.max(showSaved ? rs : 0, showGambled ? rg : 0, 1);
-  const x = (t) => ((t - t0) / (t1 - t0)) * W;
-  const y = (v) => H - PAD - (v / vMax) * (H - PAD * 2);
-  const pathFor = (key) => points.map((p, i) => `${i ? 'L' : 'M'}${x(p.t).toFixed(1)} ${y(p[key]).toFixed(1)}`).join(' ');
+  const cx = (i) => col * i + col / 2;
+  const y = (v) => PLOT_B - (v / vMax) * (PLOT_B - TOP);
 
-  const parts = [];
-  if (showSaved) parts.push(`saved ${formatMoney(rs)}`);
-  if (showGambled) parts.push(`gambled ${formatMoney(rg)}`);
   const svg = svgEl('svg', {
-    viewBox: `0 0 ${W} ${H}`,
-    preserveAspectRatio: 'none',
-    role: 'img',
-    'aria-label': `Running totals from ${formatDate(days[0])} to ${formatDate(days[days.length - 1])}: ${parts.join(', ')}`,
+    width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: 'img',
+    'aria-label': `Weekly chart from the week of ${formatDate(weeks[0].iso)}: `
+      + [showSaved && `saved ${formatMoney(rs)}`, showGambled && `gambled ${formatMoney(rg)}`].filter(Boolean).join(', '),
   });
-  [H - PAD, H / 2, PAD].forEach((gy) => svg.appendChild(svgEl('line', {
-    x1: 0, y1: gy, x2: W, y2: gy, stroke: '#E5E5E5', 'stroke-width': 1, 'vector-effect': 'non-scaling-stroke',
+  [PLOT_B, (PLOT_B + TOP) / 2, TOP].forEach((gy) => svg.appendChild(svgEl('line', {
+    x1: 0, y1: gy, x2: W, y2: gy, stroke: '#E5E5E5', 'stroke-width': 1,
+  })));
+  weeks.forEach((w, i) => svg.appendChild(svgEl('line', {
+    x1: cx(i), y1: TOP, x2: cx(i), y2: PLOT_B, stroke: '#F0F0F0', 'stroke-width': 1,
   })));
 
+  const pathFor = (key) => weeks.map((w, i) => `${i ? 'L' : 'M'}${cx(i).toFixed(1)} ${y(w[key]).toFixed(1)}`).join(' ');
   if (showSaved) {
-    const line = pathFor('s');
-    svg.appendChild(svgEl('path', { d: `${line} L${W} ${H - PAD} L0 ${H - PAD} Z`, fill: '#111111', 'fill-opacity': '0.08' }));
-    svg.appendChild(svgEl('path', {
-      d: line, fill: 'none', stroke: '#111111', 'stroke-width': 2.5,
-      'stroke-linejoin': 'round', 'stroke-linecap': 'round', 'vector-effect': 'non-scaling-stroke',
-    }));
+    const line = pathFor('rs');
+    if (weeks.length > 1) {
+      svg.appendChild(svgEl('path', { d: `${line} L${cx(weeks.length - 1)} ${PLOT_B} L${cx(0)} ${PLOT_B} Z`, fill: '#111111', 'fill-opacity': '0.08' }));
+      svg.appendChild(svgEl('path', { d: line, fill: 'none', stroke: '#111111', 'stroke-width': 2.5, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
+    }
+    weeks.forEach((w, i) => svg.appendChild(svgEl('circle', {
+      cx: cx(i), cy: y(w.rs), r: w.s ? 4 : 2.5, fill: w.s ? '#111111' : '#FFFFFF', stroke: '#111111', 'stroke-width': 1.5,
+    })));
   }
   if (showGambled && (rg > 0 || !showSaved)) {
-    svg.appendChild(svgEl('path', {
-      d: pathFor('g'), fill: 'none', stroke: '#8A8A8A', 'stroke-width': 2.5, 'stroke-dasharray': '6 5',
-      'stroke-linejoin': 'round', 'stroke-linecap': 'round', 'vector-effect': 'non-scaling-stroke',
-    }));
+    if (weeks.length > 1) {
+      svg.appendChild(svgEl('path', { d: pathFor('rg'), fill: 'none', stroke: '#8A8A8A', 'stroke-width': 2.5, 'stroke-dasharray': '6 5', 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
+    }
+    weeks.forEach((w, i) => svg.appendChild(svgEl('circle', {
+      cx: cx(i), cy: y(w.rg), r: w.g ? 4 : 2.5, fill: w.g ? '#8A8A8A' : '#FFFFFF', stroke: '#8A8A8A', 'stroke-width': 1.5,
+    })));
   }
-  box.appendChild(svg);
 
-  $('chart-start').textContent = formatDate(days[0]);
-  $('chart-end').textContent = formatDate(days[days.length - 1]);
+  // Labels under each week: date, then that week's amounts (if any)
+  const label = (text, x, yy, cls) => {
+    const t = svgEl('text', { x, y: yy, 'text-anchor': 'middle', class: cls });
+    t.textContent = text;
+    svg.appendChild(t);
+  };
+  weeks.forEach((w, i) => {
+    let ly = PLOT_B + 18;
+    label(formatDate(w.iso), cx(i), ly, 'chart-date');
+    if (showSaved) { ly += 18; label(w.s ? `+${formatMoney(w.s)}` : '–', cx(i), ly, w.s ? 'chart-amt' : 'chart-none'); }
+    if (showGambled) { ly += 18; label(w.g ? `−${formatMoney(w.g)}` : '–', cx(i), ly, w.g ? 'chart-amt-gambled' : 'chart-none'); }
+  });
+
+  $('chart-note').textContent = W > avail
+    ? '← Swipe for earlier weeks · weeks start Sunday'
+    : 'Weekly · weeks start Sunday';
+  box.appendChild(svg);
+  box.scrollLeft = box.scrollWidth; // open on the most recent weeks
 }
 
 function renderRecent() {
@@ -652,7 +681,7 @@ function route() {
   else if (hash === '#/urge') { showEntry('urge'); show('screen-entry'); }
   else if (hash === '#/gambled') { showEntry('gambled'); show('screen-entry'); }
   else if (hash === '#/backup') { renderBackup(); show('screen-backup'); }
-  else { document.title = 'Savings'; renderHome(); show('screen-home'); }
+  else { document.title = 'Savings'; show('screen-home'); renderHome(); }
 }
 
 /* ------------------------------------------------------------------ */
@@ -671,6 +700,11 @@ async function start() {
   document.querySelectorAll('#chart-toggle button').forEach((b) =>
     b.addEventListener('click', () => setChartView(b.dataset.view)));
   window.addEventListener('hashchange', route);
+  let resizeTimer;
+  window.addEventListener('resize', () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => { if (!$('screen-home').hidden) renderChart(); }, 150);
+  });
 
   try {
     await loadData();
