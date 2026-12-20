@@ -4,7 +4,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.5';
+const APP_VERSION = '1.6';
 
 /* ------------------------------------------------------------------ */
 /* Storage (IndexedDB)                                                 */
@@ -150,6 +150,14 @@ function isValidEntry(e) {
     && (e.settledDate === undefined || (typeof e.settledDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(e.settledDate)));
 }
 
+// One color per kind of entry (also in styles.css)
+const COLORS = { saved: '#15803D', lost: '#DC2626', won: '#7E22CE' };
+function entryKind(e) {
+  if (!isGamble(e)) return e.type; // 'saved' | 'urge'
+  if (e.spent) return 'spent';
+  return betStatus(e);             // 'open' | 'lost' | 'won'
+}
+
 const SVG_NS = 'http://www.w3.org/2000/svg';
 function svgEl(name, attrs) {
   const el = document.createElementNS(SVG_NS, name);
@@ -287,9 +295,9 @@ function renderChart() {
   weeks.forEach((wk) => { rs += wk.s; rl += wk.l; rw += wk.w; wk.rs = rs; wk.rl = rl; wk.rw = rw; });
 
   const series = [];
-  if (showSaved) series.push({ run: 'rs', wk: 's', color: '#111111', dash: null, fill: true, sign: '+', cls: 'chart-amt' });
-  if (showBets) series.push({ run: 'rl', wk: 'l', color: '#8A8A8A', dash: '6 5', fill: false, sign: '−', cls: 'chart-amt-gambled' });
-  if (showWon) series.push({ run: 'rw', wk: 'w', color: '#111111', dash: '1.5 4', fill: false, sign: '+', cls: 'chart-amt-won', suffix: ' won' });
+  if (showSaved) series.push({ run: 'rs', wk: 's', color: COLORS.saved, dash: null, fill: true, sign: '+', cls: 'chart-amt-saved' });
+  if (showBets) series.push({ run: 'rl', wk: 'l', color: COLORS.lost, dash: '6 5', fill: false, sign: '−', cls: 'chart-amt-lost' });
+  if (showWon) series.push({ run: 'rw', wk: 'w', color: COLORS.won, dash: '1.5 4', fill: false, sign: '+', cls: 'chart-amt-won', suffix: ' won' });
 
   // Layout: real pixels, one column per week; scrolls sideways if needed
   const COL = 76;
@@ -317,7 +325,7 @@ function renderChart() {
   series.forEach((sr) => {
     const line = weeks.map((wk, i) => `${i ? 'L' : 'M'}${cx(i).toFixed(1)} ${y(wk[sr.run]).toFixed(1)}`).join(' ');
     if (weeks.length > 1) {
-      if (sr.fill) svg.appendChild(svgEl('path', { d: `${line} L${cx(weeks.length - 1)} ${PLOT_B} L${cx(0)} ${PLOT_B} Z`, fill: sr.color, 'fill-opacity': '0.08' }));
+      if (sr.fill) svg.appendChild(svgEl('path', { d: `${line} L${cx(weeks.length - 1)} ${PLOT_B} L${cx(0)} ${PLOT_B} Z`, fill: sr.color, 'fill-opacity': '0.1' }));
       const attrs = { d: line, fill: 'none', stroke: sr.color, 'stroke-width': 2.5, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' };
       if (sr.dash) attrs['stroke-dasharray'] = sr.dash;
       svg.appendChild(svgEl('path', attrs));
@@ -367,7 +375,7 @@ function renderOpenBets() {
   $('open-bets').hidden = open.length === 0;
   open.forEach((e) => {
     const li = document.createElement('li');
-    li.className = 'open-item';
+    li.className = 'open-item kind-open';
     const text = document.createElement('div');
     text.className = 'item-text';
     const title = document.createElement('p');
@@ -419,11 +427,11 @@ function renderRecent() {
 
     const amount = document.createElement('p');
     amount.className = 'item-amount';
+    li.className = `kind-${entryKind(e)}`;
     if (st === 'won') {
       amount.textContent = `+${formatMoney(e.profitCents || 0)}`;
     } else {
       amount.textContent = `${isGamble(e) ? '−' : '+'}${formatMoney(e.amountCents)}`;
-      if (isGamble(e)) amount.classList.add('item-amount-gambled');
     }
 
     const del = document.createElement('button');

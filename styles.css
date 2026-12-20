@@ -9,6 +9,12 @@
   --soft: #E8E8E8;
   --field: #FAFAFA;
   --danger: #8A1C1C;
+  /* One color per kind of entry */
+  --saved: #15803D;  --saved-tint: #E9F6EE;
+  --urge: #1D4ED8;   --urge-tint: #EBF1FE;
+  --bet: #B45309;    --bet-tint: #FDF3E7;
+  --lost: #B91C1C;   --lost-line: #DC2626; --lost-tint: #FDEDED;
+  --won: #7E22CE;    --won-tint: #F5ECFC;
   --radius: 24px;
   --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
@@ -159,9 +165,22 @@ h2 { font-size: 16px; font-weight: 600; }
 .legend span { display: inline-flex; align-items: center; gap: 6px; }
 .legend strong { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
 .swatch { display: inline-block; width: 16px; height: 0; border-top: 3px solid var(--ink); border-radius: 2px; }
-.swatch-gambled { border-top: 3px dashed #8A8A8A; }
-.swatch-won { border-top: 0; height: 3px; background: repeating-linear-gradient(90deg, var(--ink) 0 3px, transparent 3px 6px); }
-.chart-amt-won { font-size: 12px; font-weight: 600; fill: var(--ink); }
+.swatch-saved { border-top-color: var(--saved); }
+.swatch-gambled { border-top: 3px dashed var(--lost-line); }
+.swatch-won { border-top: 0; height: 3px; background: repeating-linear-gradient(90deg, var(--won) 0 3px, transparent 3px 6px); }
+.chart-amt-won { font-size: 12px; font-weight: 600; fill: var(--won); }
+.chart-amt-saved { font-size: 12px; font-weight: 600; fill: var(--saved); }
+.chart-amt-lost { font-size: 12px; font-weight: 600; fill: var(--lost); }
+
+
+/* Colored entries: a stripe on the left and a colored amount */
+.list li { border-left: 5px solid transparent; }
+.kind-saved { border-left-color: var(--saved) !important; } .kind-saved .item-amount { color: var(--saved); }
+.kind-urge { border-left-color: var(--urge) !important; }   .kind-urge .item-amount { color: var(--urge); }
+.kind-open { border-left-color: var(--bet) !important; }    .kind-open .item-amount { color: var(--bet); }
+.kind-lost { border-left-color: var(--lost) !important; }   .kind-lost .item-amount { color: var(--lost); }
+.kind-spent { border-left-color: var(--lost) !important; }  .kind-spent .item-amount { color: var(--lost); }
+.kind-won { border-left-color: var(--won) !important; }     .kind-won .item-amount { color: var(--won); }
 
 /* Open bets */
 .open-item { flex-wrap: wrap; padding-right: 10px !important; }
@@ -395,3 +414,9 @@ textarea { resize: none; }
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
+
+/* Colored buttons */
+.btn-saved { background: var(--saved); border-color: var(--saved); color: #FFFFFF; }
+.btn-urge { background: var(--urge-tint); border-color: var(--urge); color: var(--urge); }
+.btn-bet { background: var(--bet-tint); border-color: var(--bet); color: var(--bet); }
+.btn-spent { background: var(--lost-tint); border-color: var(--lost); color: var(--lost); }
