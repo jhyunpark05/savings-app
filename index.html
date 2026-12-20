@@ -25,6 +25,7 @@
     <div class="celebrate-rain" id="celebrate-rain" aria-hidden="true"></div>
     <div class="celebrate-card">
       <p class="celebrate-emoji" id="celebrate-emoji" aria-hidden="true">😄</p>
+      <p class="celebrate-badge" id="celebrate-badge" hidden></p>
       <p class="celebrate-amount" id="celebrate-amount">$1,000 saved</p>
       <h2 class="celebrate-title" id="celebrate-title">Good job!</h2>
       <button class="btn" id="celebrate-close" type="button">Keep going</button>
@@ -44,6 +45,15 @@
     </div>
 
     <p class="toast" id="toast" role="status" hidden></p>
+
+    <a class="sweat-banner" id="sweat-banner" href="#/sweat" hidden>
+      <span class="sweat-banner-icon" aria-hidden="true">😮‍💨</span>
+      <span class="sweat-banner-text">
+        <strong><i class="live-dot" aria-hidden="true"></i><span id="sweat-banner-title">Sweating an urge</span></strong>
+        <span id="sweat-banner-sub"></span>
+      </span>
+      <span class="sweat-chev" aria-hidden="true">›</span>
+    </a>
 
     <div id="devo-banners" class="devo-banners"></div>
 
@@ -159,7 +169,40 @@
 
     <p class="muted center" id="entry-encourage">Every dollar you keep counts.</p>
     <div class="spacer"></div>
-    <button class="btn btn-big" type="submit" form="entry-form">Save</button>
+    <div class="sweat-offer" id="sweat-offer" hidden>
+      <p class="sweat-tip"><strong>New:</strong> sweat it out instead of the game. Most urges fade within 15 minutes.</p>
+      <button class="btn btn-big" id="sweat-start" type="button"><span class="btn-emoji" aria-hidden="true">⏱️</span>Sweat it out · 15 min</button>
+    </div>
+    <button class="btn btn-big" id="entry-save" type="submit" form="entry-form">Save</button>
+  </main>
+
+  <!-- ============ SWEAT THE URGE ============ -->
+  <main id="screen-sweat" class="screen" data-kind="urge" hidden>
+    <header class="topbar topbar-left">
+      <a class="icon-btn" href="#/" aria-label="Back to home">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+      </a>
+      <h1 class="title">Sweat the urge</h1>
+      <span class="live-pill"><i class="live-dot" aria-hidden="true"></i>LIVE</span>
+    </header>
+
+    <section class="card sweat-slip" aria-label="The urge you're sweating">
+      <span class="muted">The bet</span><strong id="sweat-what"></strong>
+      <span class="muted">On the line</span><strong class="sweat-amt" id="sweat-amount"></strong>
+      <span class="muted">Started</span><strong id="sweat-started"></strong>
+    </section>
+
+    <section class="card sweat-clock">
+      <p class="muted">Ride it out for</p>
+      <p class="sweat-time" id="sweat-time" role="timer">15:00</p>
+      <div class="sweat-bar" aria-hidden="true"><div id="sweat-fill"></div></div>
+    </section>
+
+    <p class="pep sweat-line" id="sweat-line" aria-live="polite"></p>
+
+    <div class="spacer"></div>
+    <p class="muted small center">You can close the app. The timer keeps going and settles when you come back.</p>
+    <button class="btn btn-quiet btn-bet" id="sweat-gave" type="button"><span class="btn-emoji" aria-hidden="true">🫏</span>I placed the bet</button>
   </main>
 
   <!-- ============ MARK A BET AS WON ============ -->

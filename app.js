@@ -4,7 +4,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.12';
+const APP_VERSION = '1.13';
 
 /* ------------------------------------------------------------------ */
 /* Storage (IndexedDB)                                                 */
@@ -63,12 +63,16 @@ const state = {
   diary: [],          // devotional entries (see Diary section)
   reflect: null,      // the devotional being written: { kind, start, end }
   mood: null,
+  sweat: null,        // urge being sweated out: { startedAt (ms), amountCents, date, note } (meta key 'sweat')
+  prefill: null,      // amount/note carried into the bet form after "I placed the bet"
 };
 
 async function loadData() {
-  const [entries, lastBackup, totalView, chartView, diary] = await Promise.all([
+  const [entries, lastBackup, totalView, chartView, diary, sweat] = await Promise.all([
     db.allEntries(), db.getMeta('lastBackup'), db.getMeta('totalView'), db.getMeta('chartView'), db.getMeta('diary'),
+    db.getMeta('sweat'),
   ]);
+  state.sweat = isValidSweat(sweat) ? sweat : null;
   state.diary = Array.isArray(diary) ? diary.filter(isValidDiary) : [];
   state.entries = entries || [];
   state.lastBackup = lastBackup || null;
@@ -239,6 +243,7 @@ function renderHome() {
   }
 
   renderDevoBanners();
+  sweatHeartbeat();
   renderChart();
   renderOpenBets();
   renderRecent();
@@ -610,6 +615,12 @@ function showEntry(type) {
   $('entry-encourage').hidden = !c.encourage;
   document.title = `${c.title} · Savings`;
 
+  // Urges can be sweated out first; plain Save becomes "It already passed"
+  const urge = type === 'urge';
+  $('sweat-offer').hidden = !urge || !!state.sweat;
+  $('entry-save').classList.toggle('btn-pass', urge && !state.sweat);
+  $('entry-save').textContent = urge && !state.sweat ? 'It already passed — just save' : 'Save';
+
   $('entry-form').reset();
   $('bet-fields').hidden = type !== 'gambled';
   $('screen-entry').dataset.kind = { saved: 'saved', urge: 'urge', spent: 'spent', gambled: 'open' }[type];
@@ -617,6 +628,33 @@ function showEntry(type) {
   $('entry-date').value = todayISO();
   $('entry-date').max = todayISO();
   $('entry-error').hidden = true;
+
+  if (state.prefill) {
+    $('entry-amount').value = String(state.prefill.amountCents / 100);
+    $('entry-note').value = state.prefill.note || '';
+    state.prefill = null;
+  }
+}
+
+// Reads amount / date / note from the entry form. Shows an error and returns null if something's off.
+function readEntryForm() {
+  const err = $('entry-error');
+  const cents = parseAmountToCents($('entry-amount').value);
+  const date = $('entry-date').value;
+  const note = $('entry-note').value.trim().slice(0, MAX_NOTE);
+  if (cents === null) {
+    err.textContent = 'Enter an amount, like 60 or 25.50.';
+    err.hidden = false;
+    $('entry-amount').focus();
+    return null;
+  }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+    err.textContent = 'Choose a date.';
+    err.hidden = false;
+    return null;
+  }
+  err.hidden = true;
+  return { cents, date, note };
 }
 
 function setBetResult(result) {
@@ -630,21 +668,9 @@ function setBetResult(result) {
 async function saveEntry(event) {
   event.preventDefault();
   const err = $('entry-error');
-  const cents = parseAmountToCents($('entry-amount').value);
-  const date = $('entry-date').value;
-  const note = $('entry-note').value.trim().slice(0, MAX_NOTE);
-
-  if (cents === null) {
-    err.textContent = 'Enter an amount, like 60 or 25.50.';
-    err.hidden = false;
-    $('entry-amount').focus();
-    return;
-  }
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
-    err.textContent = 'Choose a date.';
-    err.hidden = false;
-    return;
-  }
+  const form = readEntryForm();
+  if (!form) return;
+  const { cents, date, note } = form;
 
   const entry = {
     id: newId(),
@@ -699,6 +725,135 @@ async function saveEntry(event) {
   } else if (!celebrateIfMilestone(before, savedCents())) {
     showToast(ENTRY_COPY[entry.type].toast(formatMoney(cents)));
   }
+}
+
+/* ------------------------------------------------------------------ */
+/* Sweat the urge                                                      */
+/* Instead of saving an urge right away, you can sweat it out: a       */
+/* 15-minute countdown. Only the start time is stored (meta 'sweat'),  */
+/* so the timer keeps going while the app is closed and settles the    */
+/* next time it's open. Holding out saves a normal urge entry.         */
+/* ------------------------------------------------------------------ */
+
+const SWEAT_MINUTES = 15;
+const SWEAT_MS = SWEAT_MINUTES * 60000;
+
+function isValidSweat(s) {
+  return !!s && typeof s === 'object'
+    && Number.isFinite(s.startedAt) && s.startedAt <= Date.now() + 60000
+    && Number.isInteger(s.amountCents) && s.amountCents > 0 && s.amountCents <= MAX_CENTS
+    && typeof s.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s.date)
+    && typeof s.note === 'string' && s.note.length <= MAX_NOTE;
+}
+
+const sweatLeftMs = () => (state.sweat ? state.sweat.startedAt + SWEAT_MS - Date.now() : 0);
+
+function sweatLine(elapsedMin) {
+  if (elapsedMin < 3) return 'Urges usually peak in the first few minutes. Breathe through it.';
+  if (elapsedMin < 6) return `Peak zone. The book will still be there. So will your ${formatMoney(state.sweat.amountCents)}.`;
+  if (elapsedMin < 9) return 'Halfway. The line moved anyway.';
+  if (elapsedMin < 12) return 'Getting easier. Notice it?';
+  return "Almost settled. You're covering.";
+}
+
+async function startSweat() {
+  const form = readEntryForm();
+  if (!form) return;
+  const sweat = { startedAt: Date.now(), amountCents: form.cents, date: form.date, note: form.note };
+  try {
+    await db.setMeta('sweat', sweat);
+  } catch (e) {
+    $('entry-error').textContent = "Couldn't save on this device. Please try again.";
+    $('entry-error').hidden = false;
+    return;
+  }
+  state.sweat = sweat;
+  location.hash = '#/sweat';
+}
+
+let sweatTicker = null;
+let sweatFinishing = false;
+
+function ensureSweatTicker() {
+  if (state.sweat && !sweatTicker) sweatTicker = setInterval(sweatHeartbeat, 1000);
+  sweatHeartbeat();
+}
+
+// Runs every second while an urge is being sweated: updates the clock and the Home banner, settles at zero.
+function sweatHeartbeat() {
+  if (!state.sweat) {
+    clearInterval(sweatTicker);
+    sweatTicker = null;
+    $('sweat-banner').hidden = true;
+    return;
+  }
+  const left = sweatLeftMs();
+  if (left <= 0) { finishSweat(); return; }
+
+  if (!$('screen-sweat').hidden) {
+    const secs = Math.ceil(left / 1000);
+    $('sweat-time').textContent = `${String(Math.floor(secs / 60)).padStart(2, '0')}:${String(secs % 60).padStart(2, '0')}`;
+    $('sweat-fill').style.width = `${Math.min(100, ((SWEAT_MS - left) / SWEAT_MS) * 100)}%`;
+    const line = sweatLine(Math.floor((SWEAT_MS - left) / 60000));
+    if ($('sweat-line').textContent !== line) $('sweat-line').textContent = line;
+  }
+  const mins = Math.ceil(left / 60000);
+  $('sweat-banner-title').textContent = `Sweating an urge · ${mins} min left`;
+  $('sweat-banner-sub').textContent = `${formatMoney(state.sweat.amountCents)} on the line. Tap to go back.`;
+  $('sweat-banner').hidden = false;
+}
+
+function showSweat() {
+  if (!state.sweat) { location.hash = '#/'; return false; }
+  document.title = 'Sweat the urge · Savings';
+  const s = state.sweat;
+  $('sweat-what').textContent = s.note || 'The urge';
+  $('sweat-amount').textContent = formatMoney(s.amountCents);
+  $('sweat-started').textContent = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit' }).format(new Date(s.startedAt));
+  $('sweat-line').textContent = '';
+  return true;
+}
+
+// Held out: save it as a normal urge entry and celebrate.
+async function finishSweat() {
+  if (sweatFinishing || !state.sweat) return;
+  sweatFinishing = true;
+  const s = state.sweat;
+  const entry = { id: newId(), type: 'urge', amountCents: s.amountCents, date: s.date, note: s.note, createdAt: new Date().toISOString() };
+  try {
+    await db.putEntry(entry);
+    await db.setMeta('sweat', null);
+  } catch (e) {
+    sweatFinishing = false;
+    return; // try again on the next tick
+  }
+  const before = savedCents();
+  await loadData();
+  sweatFinishing = false;
+  sweatHeartbeat(); // stops the ticker and hides the banner
+  if (location.hash === '#/sweat') location.hash = '#/';
+  else if (!$('screen-home').hidden) renderHome();
+  if (!celebrateIfMilestone(before, savedCents())) {
+    showCelebration({
+      emoji: '😮‍💨',
+      badge: 'SETTLED · WON',
+      amount: `+${formatMoney(s.amountCents)}`,
+      message: 'You sweated it out. The book gets nothing.',
+      kind: 'urge',
+      rain: ['😮‍💨', '💵', '✨'],
+    });
+  }
+}
+
+// Gave in: end the sweat and open the bet form with the amount filled in.
+async function gaveInSweat() {
+  if (!state.sweat) { location.hash = '#/'; return; }
+  const s = state.sweat;
+  try { await db.setMeta('sweat', null); } catch (e) { /* ignore */ }
+  state.sweat = null;
+  sweatHeartbeat();
+  state.prefill = { amountCents: s.amountCents, note: s.note };
+  location.hash = '#/gambled';
 }
 
 /* ------------------------------------------------------------------ */
@@ -798,9 +953,11 @@ function celebrateIfMilestone(before, after) {
 }
 
 let celebrateTimer;
-function showCelebration({ emoji, amount, message, rain, strain = false, mood = '', button = 'Keep going', kind = 'saved' }) {
+function showCelebration({ emoji, amount, message, rain, strain = false, mood = '', button = 'Keep going', kind = 'saved', badge = '' }) {
   $('celebrate').dataset.kind = kind;
   $('celebrate-emoji').textContent = emoji;
+  $('celebrate-badge').textContent = badge;
+  $('celebrate-badge').hidden = !badge;
   $('celebrate-emoji').classList.toggle('strain', strain);
   $('celebrate-emoji').classList.toggle('sad', mood === 'sad');
   $('celebrate-close').textContent = button;
@@ -1302,7 +1459,7 @@ async function importFile(event) {
 /* ------------------------------------------------------------------ */
 
 function show(screenId) {
-  ['screen-home', 'screen-activity', 'screen-entry', 'screen-won', 'screen-backup', 'screen-reflect', 'screen-diary'].forEach((id) => { $(id).hidden = id !== screenId; });
+  ['screen-home', 'screen-activity', 'screen-entry', 'screen-won', 'screen-sweat', 'screen-backup', 'screen-reflect', 'screen-diary'].forEach((id) => { $(id).hidden = id !== screenId; });
   const tab = { 'screen-home': 'home', 'screen-activity': 'activity', 'screen-diary': 'diary' }[screenId];
   $('tabbar').hidden = !tab;
   document.querySelectorAll('#tabbar a').forEach((a) => {
@@ -1318,6 +1475,7 @@ function route() {
   else if (hash === '#/gambled') { showEntry('gambled'); show('screen-entry'); }
   else if (hash === '#/spent') { showEntry('spent'); show('screen-entry'); }
   else if (hash.startsWith('#/won/')) { if (showWon(hash.slice(6))) show('screen-won'); }
+  else if (hash === '#/sweat') { if (showSweat()) { show('screen-sweat'); ensureSweatTicker(); } }
   else if (hash === '#/backup') { renderBackup(); show('screen-backup'); }
   else if (hash === '#/activity') { document.title = 'Activity · Savings'; show('screen-activity'); renderChart(); renderRecent(); }
   else if (hash === '#/diary') { renderDiary(); show('screen-diary'); }
@@ -1332,6 +1490,8 @@ function route() {
 async function start() {
   $('entry-form').addEventListener('submit', saveEntry);
   $('won-form').addEventListener('submit', saveWon);
+  $('sweat-start').addEventListener('click', startSweat);
+  $('sweat-gave').addEventListener('click', gaveInSweat);
   document.querySelectorAll('#bet-result button').forEach((b) =>
     b.addEventListener('click', () => setBetResult(b.dataset.result)));
   $('backup-btn').addEventListener('click', backUpNow);
@@ -1359,11 +1519,13 @@ async function start() {
     $('total-sub').textContent = "This browser couldn't open storage. Try opening the app from your Home Screen.";
   }
   route();
+  ensureSweatTicker();
   autoOpenDevotional();
   // Coming back to the app later (it stays open in the background on iPhone)
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState !== 'visible') return;
     if (!$('screen-home').hidden) renderHome();
+    ensureSweatTicker();
     autoOpenDevotional();
   });
 

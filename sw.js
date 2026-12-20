@@ -4,7 +4,7 @@
  * when offline the saved copy is used. Your entries are NOT stored here
  * (they live in IndexedDB) and nothing is ever sent anywhere.
  */
-const CACHE = 'savings-app-v18';
+const CACHE = 'savings-app-v19';
 const APP_FILES = [
   './',
   './index.html',
