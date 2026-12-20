@@ -7,8 +7,8 @@ Your entries are stored **only on your iPhone**. Nothing is sent anywhere unless
 
 | File | What it does |
 |---|---|
-| `index.html` | The screens (Home, Add savings, Log an urge, I placed a bet, I spent money, You won, Your data) |
-| `styles.css` | The black-and-white look |
+| `index.html` | The screens (Home, Add savings, Log an urge, I placed a bet, I spent money, You won, Devotional, Diary, Your data) |
+| `styles.css` | The look: lilac-mist background, dark scoreboard total, built-in iPhone fonts |
 | `app.js` | Saving entries, the total, the chart, backup and restore |
 | `sw.js` | Lets the app open without internet |
 | `manifest.webmanifest` + `icons/` | The Home Screen name and icon |
@@ -38,12 +38,21 @@ Cloudflare's screens change from time to time. If they don't match these steps, 
 - The app reminds you after 7 days. A weekly iPhone Reminder helps too.
 - To restore: save the file from your email to Files, then **Import a backup file**.
 
+## Devotionals & diary
+
+- A **daily devotional** is ready every night at **9 PM** (your phone's time), and a **weekly** one at 9 PM on **Sunday**.
+- Each shows what you kept and lost in that period, a short reading, a mood check, and a few questions. Answers are saved in the **Diary** (top right of Home).
+- The app can't send notifications on its own (that would need a server). Instead, the devotional opens automatically the first time you open the app after 9 PM. For the nudge, add two repeating iPhone Reminders: "Daily devotional" at 9 PM daily and "Weekly devotional" at 9 PM on Sundays.
+- Diary entries are included in backups.
+
 ## Shortcuts
 
 - `https://YOUR-ADDRESS.pages.dev/#/urge` opens "Log an urge" directly.
 - `https://YOUR-ADDRESS.pages.dev/#/add` opens "Add savings" directly.
 - `https://YOUR-ADDRESS.pages.dev/#/gambled` opens "I placed a bet" directly.
 - `https://YOUR-ADDRESS.pages.dev/#/spent` opens "I spent money" directly.
+
+- `…/#/diary` opens the Diary; `…/#/reflect/daily` and `…/#/reflect/weekly` open a devotional.
 
 These work in the iPhone Shortcuts app (e.g. a "Log an urge" Siri shortcut).
 

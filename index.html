@@ -7,7 +7,7 @@
   <meta name="referrer" content="no-referrer">
   <meta name="robots" content="noindex, nofollow">
   <title>Savings</title>
-  <meta name="theme-color" content="#F5F5F5">
+  <meta name="theme-color" content="#ECEAF3">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -33,8 +33,10 @@
 
   <!-- ============ HOME ============ -->
   <main id="screen-home" class="screen">
-    <header class="topbar">
-      <p class="greeting" id="greeting">Hello</p>
+    <header class="hello">
+      <a class="diary-pill" href="#/diary"><span aria-hidden="true">📖</span>Diary</a>
+      <h1 class="greeting" id="greeting">Hello.</h1>
+      <p class="greeting-sub" id="greeting-sub">Let's do better every day.</p>
     </header>
 
     <div class="banner" id="backup-banner" hidden>
@@ -44,7 +46,9 @@
 
     <p class="toast" id="toast" role="status" hidden></p>
 
-    <section class="card total-card">
+    <div id="devo-banners" class="devo-banners"></div>
+
+    <section class="card total-card" aria-label="Your total">
       <div class="total-head">
         <p class="muted" id="total-label">You've kept</p>
         <div class="segmented" id="total-toggle" role="group" aria-label="Which total to show">
@@ -72,6 +76,11 @@
       <p class="muted small" id="chart-empty">Your chart appears once you add an entry.</p>
       <p class="muted small chart-note" id="chart-note"></p>
     </section>
+
+    <button class="pep" id="pep" type="button" aria-label="Pep talk. Tap for another one.">
+      <span class="pep-text" id="pep-text"></span>
+      <span class="pep-more" aria-hidden="true">Tap for another</span>
+    </button>
 
     <div class="actions">
       <a class="btn btn-saved" href="#/add"><span class="btn-emoji" aria-hidden="true">💵</span>Add savings</a>
@@ -173,6 +182,84 @@
     </form>
     <div class="spacer"></div>
     <button class="btn btn-big" type="submit" form="won-form">Save</button>
+  </main>
+
+  <!-- ============ DEVOTIONAL (daily / weekly reflection) ============ -->
+  <main id="screen-reflect" class="screen screen-reflect" hidden>
+    <header class="topbar topbar-left">
+      <a class="icon-btn" href="#/diary" aria-label="Back to diary">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+      </a>
+      <div>
+        <h1 class="title" id="reflect-title">Daily devotional</h1>
+        <p class="muted small" id="reflect-range"></p>
+      </div>
+    </header>
+
+    <section class="reading">
+      <p class="reading-text" id="reflect-reading"></p>
+    </section>
+
+    <section class="tally" id="reflect-tally" aria-label="Your money for this period"></section>
+
+    <form id="reflect-form" class="card form" novalidate>
+      <div class="field">
+        <span class="field-label" id="mood-label">How are you feeling?</span>
+        <div class="moods" id="moods" role="group" aria-labelledby="mood-label">
+          <button type="button" data-mood="1" aria-pressed="false" aria-label="Rough">😞</button>
+          <button type="button" data-mood="2" aria-pressed="false" aria-label="Meh">😕</button>
+          <button type="button" data-mood="3" aria-pressed="false" aria-label="Okay">😐</button>
+          <button type="button" data-mood="4" aria-pressed="false" aria-label="Good">🙂</button>
+          <button type="button" data-mood="5" aria-pressed="false" aria-label="Great">😄</button>
+        </div>
+      </div>
+      <div class="field">
+        <label for="reflect-feel" id="reflect-feel-label">How do you feel?</label>
+        <textarea id="reflect-feel" rows="3" maxlength="1000"></textarea>
+      </div>
+      <div class="field" id="reflect-toward-field" hidden>
+        <label for="reflect-toward" id="reflect-toward-label">What could this go toward?</label>
+        <textarea id="reflect-toward" rows="3" maxlength="1000"></textarea>
+      </div>
+      <div class="field" id="reflect-impact-field" hidden>
+        <label for="reflect-impact" id="reflect-impact-label">How did losing this affect you?</label>
+        <textarea id="reflect-impact" rows="3" maxlength="1000"></textarea>
+      </div>
+      <p class="error" id="reflect-error" role="alert" hidden></p>
+    </form>
+
+    <div class="spacer"></div>
+    <button class="btn btn-big btn-reflect" type="submit" form="reflect-form">Save to diary</button>
+  </main>
+
+  <!-- ============ DIARY ============ -->
+  <main id="screen-diary" class="screen" hidden>
+    <header class="topbar topbar-left">
+      <a class="icon-btn" href="#/" aria-label="Back to home">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+      </a>
+      <h1 class="title">Diary</h1>
+    </header>
+
+    <p class="intro">A devotional is ready every night at 9 PM, plus a longer look back every <span id="weekly-day-name">Sunday</span>.</p>
+
+    <div class="actions">
+      <a class="btn btn-reflect" href="#/reflect/daily"><span class="btn-emoji" aria-hidden="true">🌙</span>Tonight's devotional</a>
+      <a class="btn btn-reflect-week" href="#/reflect/weekly"><span class="btn-emoji" aria-hidden="true">🗓️</span>This week's</a>
+    </div>
+
+    <details class="card nudge">
+      <summary>Get a 9 PM nudge on your iPhone</summary>
+      <ol class="steps">
+        <li>Open the <strong>Reminders</strong> app and add <strong>Daily devotional</strong></li>
+        <li>Turn on <strong>Date</strong> and <strong>Time</strong>, set <strong>9:00 PM</strong>, and set <strong>Repeat</strong> to <strong>Daily</strong></li>
+        <li>Add one more, <strong>Weekly devotional</strong>, at 9:00 PM on <strong id="weekly-day-name-2">Sunday</strong>, repeating <strong>Weekly</strong></li>
+        <li>When it buzzes, open this app from your Home Screen. The devotional opens on its own.</li>
+      </ol>
+    </details>
+
+    <ul id="diary-list" class="diary-list"></ul>
+    <p class="muted center" id="diary-empty">No entries yet. Your first devotional shows up tonight at 9.</p>
   </main>
 
   <!-- ============ BACKUP ============ -->

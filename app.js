@@ -4,7 +4,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.10';
+const APP_VERSION = '1.11';
 
 /* ------------------------------------------------------------------ */
 /* Storage (IndexedDB)                                                 */
@@ -60,12 +60,16 @@ const state = {
   chartView: 'all',   // 'all' | 'saved' | 'gambling'
   betResult: 'open',  // result chosen on the bet form: 'open' | 'lost' | 'won'
   settleId: null,     // bet being marked as won
+  diary: [],          // devotional entries (see Diary section)
+  reflect: null,      // the devotional being written: { kind, start, end }
+  mood: null,
 };
 
 async function loadData() {
-  const [entries, lastBackup, totalView, chartView] = await Promise.all([
-    db.allEntries(), db.getMeta('lastBackup'), db.getMeta('totalView'), db.getMeta('chartView'),
+  const [entries, lastBackup, totalView, chartView, diary] = await Promise.all([
+    db.allEntries(), db.getMeta('lastBackup'), db.getMeta('totalView'), db.getMeta('chartView'), db.getMeta('diary'),
   ]);
+  state.diary = Array.isArray(diary) ? diary.filter(isValidDiary) : [];
   state.entries = entries || [];
   state.lastBackup = lastBackup || null;
   if (totalView === 'saved' || totalView === 'net') state.totalView = totalView;
@@ -151,7 +155,7 @@ function isValidEntry(e) {
 }
 
 // One color per kind of entry (also in styles.css)
-const COLORS = { saved: '#15803D', lost: '#DC2626', won: '#7E22CE' };
+const COLORS = { saved: '#1E8A5A', lost: '#D2412F', won: '#7B3FC4', grid: '#E4E0EE', gridSoft: '#F0EDF6', paper: '#FFFFFF' };
 function entryKind(e) {
   if (!isGamble(e)) return e.type; // 'saved' | 'urge'
   if (e.spent) return 'spent';
@@ -166,6 +170,49 @@ function svgEl(name, attrs) {
 }
 
 /* ------------------------------------------------------------------ */
+/* Pep talk: one per day, tap for another                              */
+/* ------------------------------------------------------------------ */
+
+const PEP_TALKS = [
+  "The house always wins. Today, you're the house.",
+  "Your bookie misses you. Leave him on read.",
+  "Parlays are just sad math with extra steps.",
+  "Small wins stack. Unlike your 12-leg parlay.",
+  "Nobody has ever said \u201cso glad I chased that loss.\u201d",
+  "Proud of you. Still judging you a little. Mostly proud.",
+  "Rough day? Log the urge. That still counts as a win.",
+  "Being bored is free. Being bored on a betting app is not.",
+  "Your future self says thanks for skipping that bet.",
+  "The slot machine doesn't love you back. This app kind of does.",
+  "You're not unlucky. You're just early to being better.",
+  "Progress isn't a straight line. Neither was your betting record.",
+  "Every dollar you don't bet stays yours. Wild concept, right?",
+  "\u201cJust one bet\u201d has never once been just one bet.",
+  "Slipped up? Log it honestly. That's what people who get better do.",
+  "The odds were never in your favor. Your savings account is.",
+  "Breathe. Walk. Drink some water. Then gloat about your total.",
+  "You beat the urge yesterday. Defend the title today.",
+];
+
+let pepIndex = 0;
+function dayOfYear() {
+  const d = new Date();
+  return Math.floor((d - new Date(d.getFullYear(), 0, 0)) / 86400000);
+}
+function showPep(i) {
+  pepIndex = ((i % PEP_TALKS.length) + PEP_TALKS.length) % PEP_TALKS.length;
+  const el = $('pep-text');
+  el.textContent = PEP_TALKS[pepIndex];
+  el.classList.remove('pep-swap');
+  void el.offsetWidth; // restart the little swap animation
+  el.classList.add('pep-swap');
+}
+document.addEventListener('DOMContentLoaded', () => {
+  const pep = document.getElementById('pep');
+  if (pep) pep.addEventListener('click', () => showPep(pepIndex + 1 + Math.floor(Math.random() * 3)));
+});
+
+/* ------------------------------------------------------------------ */
 /* Home screen                                                         */
 /* ------------------------------------------------------------------ */
 
@@ -173,22 +220,25 @@ function renderHome() {
   const hour = new Date().getHours();
   const part = hour < 12 ? 'morning' : hour < 18 ? 'afternoon' : 'evening';
   $('app-version').textContent = `Version ${APP_VERSION}`;
-  $('greeting').textContent = `Good ${part} degenerate, let's do better every day`;
+  $('greeting').textContent = `Good ${part}, degenerate.`;
+  if (!$('pep-text').textContent) showPep(dayOfYear());
 
   renderTotal();
 
   // Backup reminder
   const banner = $('backup-banner');
-  if (state.entries.length && !state.lastBackup) {
+  const hasData = state.entries.length || state.diary.length;
+  if (hasData && !state.lastBackup) {
     $('backup-banner-text').textContent = "You haven't backed up yet.";
     banner.hidden = false;
-  } else if (state.entries.length && daysSince(state.lastBackup) >= 7) {
+  } else if (hasData && daysSince(state.lastBackup) >= 7) {
     $('backup-banner-text').textContent = `It's been ${daysSince(state.lastBackup)} days since your last backup.`;
     banner.hidden = false;
   } else {
     banner.hidden = true;
   }
 
+  renderDevoBanners();
   renderChart();
   renderOpenBets();
   renderRecent();
@@ -320,10 +370,10 @@ function renderChart() {
       + [showSaved && `saved ${formatMoney(rs)}`, showBets && `lost ${formatMoney(rl)}`, showWon && `won ${formatMoney(rw)}`].filter(Boolean).join(', '),
   });
   [PLOT_B, (PLOT_B + TOP) / 2, TOP].forEach((gy) => svg.appendChild(svgEl('line', {
-    x1: 0, y1: gy, x2: W, y2: gy, stroke: '#E5E5E5', 'stroke-width': 1,
+    x1: 0, y1: gy, x2: W, y2: gy, stroke: COLORS.grid, 'stroke-width': 1,
   })));
   weeks.forEach((wk, i) => svg.appendChild(svgEl('line', {
-    x1: cx(i), y1: TOP, x2: cx(i), y2: PLOT_B, stroke: '#F0F0F0', 'stroke-width': 1,
+    x1: cx(i), y1: TOP, x2: cx(i), y2: PLOT_B, stroke: COLORS.gridSoft, 'stroke-width': 1,
   })));
 
   series.forEach((sr) => {
@@ -336,7 +386,7 @@ function renderChart() {
     }
     weeks.forEach((wk, i) => svg.appendChild(svgEl('circle', {
       cx: cx(i), cy: y(wk[sr.run]), r: wk[sr.wk] ? 4 : 2.5,
-      fill: wk[sr.wk] ? sr.color : '#FFFFFF', stroke: sr.color, 'stroke-width': 1.5,
+      fill: wk[sr.wk] ? sr.color : COLORS.paper, stroke: sr.color, 'stroke-width': 1.5,
     })));
   });
 
@@ -781,6 +831,341 @@ function hideCelebration() {
 }
 
 /* ------------------------------------------------------------------ */
+/* Devotionals & diary                                                 */
+/* A daily devotional is ready at 9 PM; a weekly one at 9 PM on        */
+/* WEEKLY_DAY. Entries are kept on this device (meta key 'diary')      */
+/* and included in backups. The app can't send notifications by itself */
+/* (that needs a server), so it opens the devotional automatically the */
+/* first time you open the app after 9 PM.                              */
+/* ------------------------------------------------------------------ */
+
+const DEVO_HOUR = 21;      // 9 PM, phone's local time
+const WEEKLY_DAY = 0;      // 0 = Sunday … 6 = Saturday
+const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const MAX_ANSWER = 1000;
+const MOODS = { 1: '😞', 2: '😕', 3: '😐', 4: '🙂', 5: '😄' };
+
+const READINGS = {
+  daily: [
+    "You don't have to win the whole war tonight. You just have to notice today, honestly. Look at the numbers below without flinching. They're not a grade, they're a mirror.",
+    "Every urge you sat through today was a rep. Nobody claps for reps, but that's how strength gets built. Take a minute and give yourself the clap.",
+    "Some days the money stays put and some days it doesn't. Either way you're here, looking at it, which is more than the old you would have done.",
+    "The sportsbook spent millions designing the feeling of \u201cjust one more.\u201d You're spending one quiet minute undoing it. Fair fight.",
+    "Gratitude is cheap and it works. Name one thing today that went right, even if it's tiny, even if it's just that you opened this.",
+    "If today went sideways, be curious, not cruel. What was going on right before? Tired, bored, stressed, celebrating? That's the stuff worth writing down.",
+    "Money you kept today isn't just a number. It's breathing room. It's a future \u201cyes\u201d to something that matters more than a parlay.",
+    "Progress looks boring from the inside. A quiet day with no bets is a great day. Let it be boring.",
+    "You're allowed to be proud and still have work to do. Both can be true at 9 PM.",
+    "Tomorrow gets a fresh start no matter how today went. Write it down, put it away, and go to bed a little lighter.",
+  ],
+  weekly: [
+    "Seven days. Look at the whole week, not just the worst moment in it. What pattern do you see? What day was hardest, and why?",
+    "A week of small decisions adds up to the person you're turning into. Take stock of what you kept and what got away, then decide what next week looks like.",
+    "If this week was a win, say so out loud. If it wasn't, say that too. Honesty is the whole program.",
+    "Think about where this week's money could go: a bill paid early, a night out with people you love, something for the family. That's the real payout.",
+    "You've made it through another week of choosing yourself over the odds. Some weeks are messier than others. Keep showing up anyway.",
+    "Zoom out. A month ago, would you have even tracked this? Noticing is the first win, and you've been doing it all week.",
+  ],
+};
+
+function isValidDiary(d) {
+  const iso = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
+  const cents = (v) => Number.isInteger(v) && v >= 0 && v <= MAX_CENTS * 1000;
+  return d && typeof d === 'object'
+    && typeof d.id === 'string' && d.id.length > 0 && d.id.length <= 64
+    && (d.kind === 'daily' || d.kind === 'weekly')
+    && iso(d.start) && iso(d.end)
+    && cents(d.savedCents) && cents(d.lostCents) && cents(d.wonCents)
+    && (d.mood === null || d.mood === undefined || [1, 2, 3, 4, 5].includes(d.mood))
+    && Array.isArray(d.answers) && d.answers.length <= 5
+    && d.answers.every((x) => x && typeof x.q === 'string' && x.q.length <= 300 && typeof x.a === 'string' && x.a.length <= MAX_ANSWER);
+}
+
+function cleanDiary(d) {
+  return {
+    id: d.id, kind: d.kind, start: d.start, end: d.end,
+    savedCents: d.savedCents, lostCents: d.lostCents, wonCents: d.wonCents,
+    mood: d.mood || null,
+    answers: d.answers.map((x) => ({ q: x.q, a: x.a })),
+    createdAt: typeof d.createdAt === 'string' ? d.createdAt.slice(0, 40) : new Date().toISOString(),
+  };
+}
+
+function addDays(iso, n) { const d = parseISODate(iso); d.setDate(d.getDate() + n); return toISO(d); }
+
+// The most recent 9 PM slot for each kind (the period you'd reflect on now)
+function latestSlot(kind, now = new Date()) {
+  const today = toISO(now);
+  const afterHour = now.getHours() >= DEVO_HOUR;
+  if (kind === 'daily') {
+    const end = afterHour ? today : addDays(today, -1);
+    return { kind, start: end, end };
+  }
+  let back = (now.getDay() - WEEKLY_DAY + 7) % 7;
+  if (back === 0 && !afterHour) back = 7;
+  const end = addDays(today, -back);
+  return { kind, start: addDays(end, -6), end };
+}
+// The period that's in progress (for writing early)
+function currentPeriod(kind, now = new Date()) {
+  const today = toISO(now);
+  if (kind === 'daily') return { kind, start: today, end: today };
+  const ahead = (WEEKLY_DAY - now.getDay() + 7) % 7;
+  const end = addDays(today, ahead);
+  return { kind, start: addDays(end, -6), end };
+}
+const hasDiaryFor = (p) => state.diary.some((d) => d.kind === p.kind && d.end === p.end);
+
+// Devotionals waiting to be written (only once you've started using the app)
+function dueDevotionals() {
+  if (!state.entries.length && !state.diary.length) return [];
+  return ['weekly', 'daily'].map((k) => latestSlot(k)).filter((p) => !hasDiaryFor(p));
+}
+
+function periodTotals(p) {
+  const inRange = (iso) => iso >= p.start && iso <= p.end;
+  let saved = 0, lost = 0, won = 0;
+  state.entries.forEach((e) => {
+    if (!isGamble(e)) { if (inRange(e.date)) saved += e.amountCents; return; }
+    if (betStatus(e) === 'won') { if (inRange(e.settledDate || e.date)) won += e.profitCents || 0; }
+    else if (inRange(e.date)) lost += e.amountCents;
+  });
+  return { saved, lost, won };
+}
+
+function periodLabel(p) {
+  const today = todayISO();
+  if (p.kind === 'daily') {
+    if (p.end === today) return 'Today';
+    if (p.end === addDays(today, -1)) return 'Yesterday';
+    return new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'short', day: 'numeric' }).format(parseISODate(p.end));
+  }
+  return `${formatDate(p.start)} – ${formatDate(p.end)}`;
+}
+
+function renderDevoBanners() {
+  const box = $('devo-banners');
+  box.replaceChildren();
+  dueDevotionals().forEach((p) => {
+    const a = document.createElement('a');
+    a.className = `devo-banner devo-${p.kind}`;
+    a.href = `#/reflect/${p.kind}`;
+    const icon = document.createElement('span');
+    icon.className = 'devo-icon';
+    icon.setAttribute('aria-hidden', 'true');
+    icon.textContent = p.kind === 'weekly' ? '🗓️' : '🌙';
+    const txt = document.createElement('span');
+    txt.className = 'devo-text';
+    const t = document.createElement('strong');
+    const isTonight = p.end === todayISO();
+    t.textContent = p.kind === 'weekly'
+      ? "This week's devotional is ready"
+      : isTonight ? "Tonight's devotional is ready" : "Last night's devotional is waiting";
+    const sub = document.createElement('span');
+    sub.textContent = p.kind === 'weekly' ? 'Look back on the whole week' : 'Take two minutes to check in';
+    txt.append(t, sub);
+    a.append(icon, txt);
+    box.appendChild(a);
+  });
+}
+
+function pick(list, seed) { return list[((seed % list.length) + list.length) % list.length]; }
+function seedFor(p) { return Math.floor(parseISODate(p.end).getTime() / 86400000); }
+
+function reflectQuestions(p, t) {
+  const when = p.kind === 'weekly' ? 'this week' : p.end === todayISO() ? 'today' : 'that day';
+  let feel;
+  if (t.saved && !t.lost) feel = `You kept ${formatMoney(t.saved)} ${when}. How does it feel seeing that?`;
+  else if (t.lost && !t.saved) feel = `${formatMoney(t.lost)} went to gambling ${when}. How do you feel about it?`;
+  else if (t.saved && t.lost) feel = `You kept ${formatMoney(t.saved)} and lost ${formatMoney(t.lost)} ${when}. How do you feel looking at both?`;
+  else feel = `Nothing logged ${when}. How are you feeling, honestly?`;
+  return {
+    feel,
+    toward: t.saved ? `What could that ${formatMoney(t.saved)} go toward? A bill, a trip, something for the family?` : null,
+    impact: t.lost ? `What did losing ${formatMoney(t.lost)} cost you, beyond the money? What would it have gone toward instead?` : null,
+  };
+}
+
+function showReflect(kind) {
+  const due = latestSlot(kind);
+  const p = hasDiaryFor(due) ? currentPeriod(kind) : due;
+  if (hasDiaryFor(p)) {
+    showToast(kind === 'weekly' ? "You already wrote this week's. Nice." : "You already wrote today's. Nice.");
+    location.hash = '#/diary';
+    return false;
+  }
+  state.reflect = p;
+  state.mood = null;
+  const t = periodTotals(p);
+  const q = reflectQuestions(p, t);
+  const scr = $('screen-reflect');
+  scr.dataset.kind = t.lost > t.saved ? 'lost' : 'reflect';
+  document.title = `${kind === 'weekly' ? 'Weekly' : 'Daily'} devotional · Savings`;
+  $('reflect-title').textContent = kind === 'weekly' ? 'Weekly devotional' : 'Daily devotional';
+  $('reflect-range').textContent = periodLabel(p);
+  $('reflect-reading').textContent = pick(READINGS[kind], seedFor(p));
+
+  const tally = $('reflect-tally');
+  tally.replaceChildren();
+  const cell = (label, cents, cls, sign) => {
+    const d = document.createElement('div');
+    d.className = `tally-cell ${cls}`;
+    const v = document.createElement('strong');
+    v.textContent = `${cents ? sign : ''}${formatMoney(cents)}`;
+    const l = document.createElement('span');
+    l.textContent = label;
+    d.append(v, l);
+    tally.appendChild(d);
+  };
+  cell('kept', t.saved, 'tally-saved', '+');
+  cell('lost', t.lost, 'tally-lost', '−');
+  if (t.won) cell('won', t.won, 'tally-won', '+');
+
+  $('reflect-form').reset();
+  document.querySelectorAll('#moods button').forEach((b) => b.setAttribute('aria-pressed', 'false'));
+  $('reflect-feel-label').textContent = q.feel;
+  $('reflect-toward-field').hidden = !q.toward;
+  if (q.toward) $('reflect-toward-label').textContent = q.toward;
+  $('reflect-impact-field').hidden = !q.impact;
+  if (q.impact) $('reflect-impact-label').textContent = q.impact;
+  $('reflect-error').hidden = true;
+  state.reflectQuestions = q;
+  state.reflectTotals = t;
+  return true;
+}
+
+function setMood(m) {
+  state.mood = m;
+  document.querySelectorAll('#moods button').forEach((b) =>
+    b.setAttribute('aria-pressed', String(Number(b.dataset.mood) === m)));
+}
+
+async function saveReflect(event) {
+  event.preventDefault();
+  const p = state.reflect;
+  if (!p) { location.hash = '#/diary'; return; }
+  const q = state.reflectQuestions;
+  const t = state.reflectTotals;
+  const answers = [];
+  const add = (question, id) => {
+    const a = $(id).value.trim().slice(0, MAX_ANSWER);
+    if (question && a) answers.push({ q: question, a });
+  };
+  add(q.feel, 'reflect-feel');
+  add(q.toward, 'reflect-toward');
+  add(q.impact, 'reflect-impact');
+  const err = $('reflect-error');
+  if (!answers.length && !state.mood) {
+    err.textContent = 'Pick how you feel or write a line. Even one word counts.';
+    err.hidden = false;
+    return;
+  }
+  const entry = {
+    id: newId(), kind: p.kind, start: p.start, end: p.end,
+    savedCents: t.saved, lostCents: t.lost, wonCents: t.won,
+    mood: state.mood, answers, createdAt: new Date().toISOString(),
+  };
+  const next = [...state.diary.filter((d) => !(d.kind === p.kind && d.end === p.end)), entry];
+  try {
+    await db.setMeta('diary', next);
+  } catch (e) {
+    err.textContent = "Couldn't save on this device. Please try again.";
+    err.hidden = false;
+    return;
+  }
+  state.diary = next;
+  state.reflect = null;
+  location.hash = '#/diary';
+  showToast(p.kind === 'weekly' ? 'Week logged. See you next week.' : 'Logged in your diary. Sleep well.');
+}
+
+function renderDiary() {
+  document.title = 'Diary · Savings';
+  $('weekly-day-name').textContent = DAY_NAMES[WEEKLY_DAY];
+  $('weekly-day-name-2').textContent = DAY_NAMES[WEEKLY_DAY];
+  const list = $('diary-list');
+  list.replaceChildren();
+  const items = [...state.diary].sort((a, b) =>
+    b.end.localeCompare(a.end) || (a.kind === 'weekly' ? -1 : 1) || b.createdAt.localeCompare(a.createdAt));
+  $('diary-empty').hidden = items.length > 0;
+
+  items.forEach((d) => {
+    const li = document.createElement('li');
+    li.className = `diary-entry diary-${d.kind}`;
+
+    const head = document.createElement('div');
+    head.className = 'diary-head';
+    const meta = document.createElement('div');
+    const kind = document.createElement('p');
+    kind.className = 'diary-kind';
+    kind.textContent = d.kind === 'weekly' ? 'Weekly' : 'Daily';
+    const when = document.createElement('p');
+    when.className = 'diary-when';
+    when.textContent = periodLabel(d);
+    meta.append(kind, when);
+    head.appendChild(meta);
+    if (d.mood) {
+      const m = document.createElement('span');
+      m.className = 'diary-mood';
+      m.textContent = MOODS[d.mood];
+      m.setAttribute('aria-label', `Mood ${d.mood} of 5`);
+      head.appendChild(m);
+    }
+    const del = document.createElement('button');
+    del.type = 'button';
+    del.className = 'delete-btn';
+    del.setAttribute('aria-label', `Delete diary entry for ${periodLabel(d)}`);
+    const icon = svgEl('svg', { width: 18, height: 18, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor',
+      'stroke-width': 1.8, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' });
+    icon.appendChild(svgEl('path', { d: 'M6 6l12 12M18 6L6 18' }));
+    del.appendChild(icon);
+    del.addEventListener('click', () => deleteDiary(d));
+    head.appendChild(del);
+
+    const money = document.createElement('p');
+    money.className = 'diary-money';
+    const part = (text, cls) => { const s2 = document.createElement('span'); s2.className = cls; s2.textContent = text; money.appendChild(s2); };
+    part(`+${formatMoney(d.savedCents)} kept`, 'amt-saved');
+    if (d.lostCents) part(`−${formatMoney(d.lostCents)} lost`, 'amt-lost');
+    if (d.wonCents) part(`+${formatMoney(d.wonCents)} won`, 'amt-won');
+
+    li.append(head, money);
+    d.answers.forEach((x) => {
+      const q = document.createElement('p');
+      q.className = 'diary-q';
+      q.textContent = x.q;
+      const a = document.createElement('p');
+      a.className = 'diary-a';
+      a.textContent = x.a;
+      li.append(q, a);
+    });
+    list.appendChild(li);
+  });
+}
+
+async function deleteDiary(d) {
+  const ok = window.confirm(`Delete your ${d.kind} entry for ${periodLabel(d)}? This can't be undone.`);
+  if (!ok) return;
+  const next = state.diary.filter((x) => x.id !== d.id);
+  await db.setMeta('diary', next);
+  state.diary = next;
+  renderDiary();
+}
+
+// Open the waiting devotional automatically, once per 9 PM slot
+async function autoOpenDevotional() {
+  const due = dueDevotionals();
+  if (!due.length || (location.hash && location.hash !== '#/')) return;
+  const p = due.find((x) => x.end === todayISO()) || due[0];
+  const key = `${p.kind}:${p.end}`;
+  let last = null;
+  try { last = await db.getMeta('devoAutoOpened'); } catch (e) { /* ignore */ }
+  if (last === key) return;
+  db.setMeta('devoAutoOpened', key).catch(() => {});
+  location.hash = `#/reflect/${p.kind}`;
+}
+
+/* ------------------------------------------------------------------ */
 /* Backup screen                                                       */
 /* ------------------------------------------------------------------ */
 
@@ -805,7 +1190,7 @@ async function markBackedUp() {
 
 async function backUpNow() {
   const status = $('backup-status');
-  if (!state.entries.length) {
+  if (!state.entries.length && !state.diary.length) {
     status.textContent = 'Nothing to back up yet. Add an entry first.';
     return;
   }
@@ -814,6 +1199,7 @@ async function backUpNow() {
     version: 1,
     exportedAt: new Date().toISOString(),
     entries: sortedNewestFirst(state.entries),
+    diary: state.diary,
   };
   const fileName = `savings-backup-${todayISO()}.json`;
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
@@ -880,18 +1266,25 @@ async function importFile(event) {
   const skipped = data.entries.length - valid.length;
   const existing = new Set(state.entries.map((e) => e.id));
   const added = valid.filter((e) => !existing.has(e.id)).length;
+  const diaryIn = Array.isArray(data.diary) ? data.diary.filter(isValidDiary).map(cleanDiary) : [];
+  const diaryIds = new Set(state.diary.map((d) => d.id));
+  const diaryNew = diaryIn.filter((d) => !diaryIds.has(d.id));
 
-  const ok = window.confirm(`Import ${valid.length} ${valid.length === 1 ? 'entry' : 'entries'} from this backup? Entries you already have are kept.`);
+  const ok = window.confirm(`Import ${valid.length} ${valid.length === 1 ? 'entry' : 'entries'}`
+    + (diaryIn.length ? ` and ${diaryIn.length} diary ${diaryIn.length === 1 ? 'entry' : 'entries'}` : '')
+    + ' from this backup? Entries you already have are kept.');
   if (!ok) { status.textContent = 'Import cancelled.'; return; }
 
   try {
     await db.putEntries(valid);
+    if (diaryNew.length) await db.setMeta('diary', [...state.diary, ...diaryNew]);
   } catch (e) {
     status.textContent = "Couldn't import on this device. Please try again.";
     return;
   }
   await loadData();
   status.textContent = `Done. ${added} new ${added === 1 ? 'entry' : 'entries'} added` +
+    (diaryNew.length ? `, plus ${diaryNew.length} diary ${diaryNew.length === 1 ? 'entry' : 'entries'}` : '') +
     (skipped ? `, ${skipped} skipped because they looked damaged.` : '.');
 }
 
@@ -900,7 +1293,7 @@ async function importFile(event) {
 /* ------------------------------------------------------------------ */
 
 function show(screenId) {
-  ['screen-home', 'screen-entry', 'screen-won', 'screen-backup'].forEach((id) => { $(id).hidden = id !== screenId; });
+  ['screen-home', 'screen-entry', 'screen-won', 'screen-backup', 'screen-reflect', 'screen-diary'].forEach((id) => { $(id).hidden = id !== screenId; });
   window.scrollTo(0, 0);
 }
 
@@ -912,6 +1305,8 @@ function route() {
   else if (hash === '#/spent') { showEntry('spent'); show('screen-entry'); }
   else if (hash.startsWith('#/won/')) { if (showWon(hash.slice(6))) show('screen-won'); }
   else if (hash === '#/backup') { renderBackup(); show('screen-backup'); }
+  else if (hash === '#/diary') { renderDiary(); show('screen-diary'); }
+  else if (hash === '#/reflect/daily' || hash === '#/reflect/weekly') { if (showReflect(hash.slice(10))) show('screen-reflect'); }
   else { document.title = 'Savings'; show('screen-home'); renderHome(); }
 }
 
@@ -927,6 +1322,9 @@ async function start() {
   $('backup-btn').addEventListener('click', backUpNow);
   $('import-btn').addEventListener('click', () => $('import-input').click());
   $('import-input').addEventListener('change', importFile);
+  $('reflect-form').addEventListener('submit', saveReflect);
+  document.querySelectorAll('#moods button').forEach((b) =>
+    b.addEventListener('click', () => setMood(Number(b.dataset.mood))));
   $('celebrate-close').addEventListener('click', hideCelebration);
   $('celebrate').addEventListener('click', (e) => { if (e.target === $('celebrate')) hideCelebration(); });
   document.querySelectorAll('#total-toggle button').forEach((b) =>
@@ -946,6 +1344,13 @@ async function start() {
     $('total-sub').textContent = "This browser couldn't open storage. Try opening the app from your Home Screen.";
   }
   route();
+  autoOpenDevotional();
+  // Coming back to the app later (it stays open in the background on iPhone)
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible') return;
+    if (!$('screen-home').hidden) renderHome();
+    autoOpenDevotional();
+  });
 
   // Ask the browser to keep our data (helps prevent automatic clearing)
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
