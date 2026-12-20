@@ -615,3 +615,70 @@ textarea { resize: none; }
 }
 .tabbar a[aria-current="page"] { color: #5B3FB8; }
 #screen-diary .topbar-left .icon-btn { display: none; }
+
+/* ---------- Sweat the urge: a 15-minute countdown instead of the game ---------- */
+.sweat-offer { display: flex; flex-direction: column; gap: 10px; }
+.sweat-tip { background: var(--urge-tint); border-radius: 18px; padding: 12px 14px; font-size: 14px; line-height: 1.4; color: #1F347F; }
+/* On the urge form, plain Save becomes the quieter "It already passed" button */
+[data-kind] .btn.btn-pass {
+  min-height: 48px;
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+#screen-sweat .title { flex: 1; }
+.live-pill {
+  display: inline-flex; align-items: center; gap: 6px;
+  font: 800 13px var(--font-round);
+  color: var(--lost); background: var(--lost-tint);
+  padding: 6px 10px; border-radius: 999px; flex: none;
+}
+.live-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: currentColor; animation: live-pulse 1.2s ease-in-out infinite; }
+.sweat-slip { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; padding: 16px 18px; font-size: 15px; }
+.sweat-slip strong { text-align: right; overflow-wrap: anywhere; }
+.sweat-amt { color: var(--urge); }
+.sweat-clock { text-align: center; border-radius: 30px; padding: 24px 22px; }
+.sweat-clock .muted { font: 700 15px var(--font-round); }
+.sweat-time {
+  font: 800 72px/1.05 var(--font-round);
+  letter-spacing: -2px;
+  font-variant-numeric: tabular-nums;
+  color: var(--urge);
+  margin-top: 6px;
+}
+.sweat-bar { height: 10px; background: var(--urge-tint); border-radius: 99px; margin-top: 16px; overflow: hidden; }
+#sweat-fill { height: 100%; width: 0; background: var(--urge); border-radius: 99px; transition: width 1s linear; }
+.sweat-line { cursor: default; font: 600 16px/1.35 var(--font-round); min-height: 48px; }
+
+.sweat-banner {
+  display: flex; align-items: center; gap: 14px;
+  padding: 12px 14px;
+  border-radius: 18px;
+  background: var(--urge);
+  color: #FFFFFF; text-decoration: none;
+}
+.sweat-banner-icon { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; font-size: 22px; background: rgba(255, 255, 255, 0.18); flex: none; }
+.sweat-banner-text { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.sweat-banner-text strong { font: 800 15px var(--font-round); display: flex; align-items: center; gap: 6px; }
+.sweat-banner-text > span { font-size: 13px; color: #DCE4FB; }
+.sweat-banner .live-dot { color: #FFB4A8; }
+.sweat-chev { font-size: 26px; line-height: 1; }
+
+.celebrate-badge {
+  font: 800 13px var(--font-round);
+  letter-spacing: 0.1em;
+  color: #FFFFFF; background: var(--ink);
+  padding: 4px 12px; border-radius: 999px;
+  margin-top: 8px;
+}
+.celebrate[data-kind] .celebrate-badge { background: var(--accent); }
+
+@keyframes live-pulse { 50% { opacity: 0.3; } }
+@media (prefers-reduced-motion: reduce) {
+  .live-dot { animation: none; }
+  #sweat-fill { transition: none; }
+}

@@ -7,7 +7,7 @@ Your entries are stored **only on your iPhone**. Nothing is sent anywhere unless
 
 | File | What it does |
 |---|---|
-| `index.html` | The screens (Home, Add savings, Log an urge, I placed a bet, I spent money, You won, Devotional, Diary, Your data) |
+| `index.html` | The screens (Home, Add savings, Log an urge, Sweat the urge, I placed a bet, I spent money, You won, Devotional, Diary, Your data) |
 | `styles.css` | The look: lilac-mist background, dark scoreboard total, built-in iPhone fonts |
 | `app.js` | Saving entries, the total, the chart, backup and restore |
 | `sw.js` | Lets the app open without internet |
