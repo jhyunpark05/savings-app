@@ -204,7 +204,8 @@ h2 { font-size: 16px; font-weight: 600; }
 .btn:active { opacity: 0.85; }
 .btn-emoji { font-size: 18px; line-height: 1; margin-right: 8px; }
 .btn-outline { background: var(--card); color: var(--ink); }
-.btn-quiet { background: transparent; color: var(--muted); border-color: var(--line); min-height: 44px; font-weight: 500; }
+.btn-quiet { background: transparent; color: var(--muted); border-color: var(--line); min-height: 44px; font-weight: 500; white-space: nowrap; padding: 0 10px; }
+.btn-quiet .btn-emoji { margin-right: 6px; }
 .actions-full { grid-column: 1 / -1; }
 .btn-small { min-height: 44px; font-size: 14px; border-radius: 12px; flex: none; }
 .btn-big { min-height: 56px; font-size: 16px; }

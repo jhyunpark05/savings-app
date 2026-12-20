@@ -4,7 +4,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.4';
+const APP_VERSION = '1.5';
 
 /* ------------------------------------------------------------------ */
 /* Storage (IndexedDB)                                                 */
@@ -146,6 +146,7 @@ function isValidEntry(e) {
     && (e.note === undefined || e.note === '' || (typeof e.note === 'string' && e.note.length <= MAX_NOTE))
     && (e.status === undefined || (e.type === 'gambled' && ['open', 'lost', 'won'].includes(e.status)))
     && (e.status !== 'won' || (Number.isInteger(e.profitCents) && e.profitCents >= 0 && e.profitCents <= MAX_CENTS))
+    && (e.spent === undefined || (e.spent === true && e.type === 'gambled'))
     && (e.settledDate === undefined || (typeof e.settledDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(e.settledDate)));
 }
 
@@ -263,7 +264,7 @@ function renderChart() {
 
   if (!events.length) {
     $('chart-empty').textContent = state.chartView === 'gambling'
-      ? 'No bets logged. Nice.' : 'Your chart appears once you add an entry.';
+      ? 'No gambling logged. Nice.' : 'Your chart appears once you add an entry.';
     $('chart-empty').hidden = false;
     $('chart-note').hidden = true;
     return;
@@ -405,14 +406,15 @@ function renderRecent() {
     text.className = 'item-text';
     const title = document.createElement('p');
     title.className = 'item-title';
-    title.textContent = e.note || (isGamble(e) ? 'Bet' : ENTRY_COPY[e.type].fallbackTitle);
+    title.textContent = e.note || (e.spent ? 'Spent money' : isGamble(e) ? 'Bet' : ENTRY_COPY[e.type].fallbackTitle);
     const sub = document.createElement('p');
     sub.className = 'item-sub';
     const st = isGamble(e) ? betStatus(e) : null;
     sub.textContent = `${formatDate(e.date)} · ` + (
       st === 'open' ? 'Open bet'
         : st === 'won' ? `Won bet (${formatMoney(e.amountCents)} bet)`
-          : st === 'lost' ? 'Lost bet' : ENTRY_COPY[e.type].label);
+          : e.spent ? 'Spent money'
+            : st === 'lost' ? 'Lost bet' : ENTRY_COPY[e.type].label);
     text.append(title, sub);
 
     const amount = document.createElement('p');
@@ -484,6 +486,19 @@ const ENTRY_COPY = {
     toast: (m) => `You got through it. ${m} added.`,
     label: 'Urge logged',
     fallbackTitle: 'Urge passed',
+  },
+  spent: {
+    title: 'I spent money',
+    amount: 'How much did you spend?',
+    date: 'When',
+    note: 'What on? (optional)',
+    placeholder: 'e.g. Slots at the casino',
+    intro: true,
+    introText: "It happens. Logging it honestly is part of the progress. This comes off your Net total right away.",
+    encourage: false,
+    toast: (m) => `Logged ${m}.`,
+    label: 'Spent money',
+    fallbackTitle: 'Spent money',
   },
   gambled: {
     title: 'I placed a bet',
@@ -557,7 +572,13 @@ async function saveEntry(event) {
     note,
     createdAt: new Date().toISOString(),
   };
-  if (entry.type === 'gambled') {
+  if (entry.type === 'spent') {
+    // Money spent gambling: a loss straight away
+    entry.type = 'gambled';
+    entry.spent = true;
+    entry.status = 'lost';
+    entry.settledDate = date;
+  } else if (entry.type === 'gambled') {
     entry.status = state.betResult;
     if (entry.status !== 'open') entry.settledDate = date;
     if (entry.status === 'won') {
@@ -816,6 +837,7 @@ async function importFile(event) {
     ...(e.status ? { status: e.status } : {}),
     ...(e.status === 'won' ? { profitCents: e.profitCents } : {}),
     ...(e.settledDate ? { settledDate: e.settledDate } : {}),
+    ...(e.spent === true ? { spent: true } : {}),
   }));
   const skipped = data.entries.length - valid.length;
   const existing = new Set(state.entries.map((e) => e.id));
@@ -849,6 +871,7 @@ function route() {
   if (hash === '#/add') { showEntry('saved'); show('screen-entry'); }
   else if (hash === '#/urge') { showEntry('urge'); show('screen-entry'); }
   else if (hash === '#/gambled') { showEntry('gambled'); show('screen-entry'); }
+  else if (hash === '#/spent') { showEntry('spent'); show('screen-entry'); }
   else if (hash.startsWith('#/won/')) { if (showWon(hash.slice(6))) show('screen-won'); }
   else if (hash === '#/backup') { renderBackup(); show('screen-backup'); }
   else { document.title = 'Savings'; show('screen-home'); renderHome(); }

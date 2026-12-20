@@ -7,7 +7,7 @@ Your entries are stored **only on your iPhone**. Nothing is sent anywhere unless
 
 | File | What it does |
 |---|---|
-| `index.html` | The screens (Home, Add savings, Log an urge, I placed a bet, You won, Your data) |
+| `index.html` | The screens (Home, Add savings, Log an urge, I placed a bet, I spent money, You won, Your data) |
 | `styles.css` | The black-and-white look |
 | `app.js` | Saving entries, the total, the chart, backup and restore |
 | `sw.js` | Lets the app open without internet |
@@ -43,6 +43,7 @@ Cloudflare's screens change from time to time. If they don't match these steps, 
 - `https://YOUR-ADDRESS.pages.dev/#/urge` opens "Log an urge" directly.
 - `https://YOUR-ADDRESS.pages.dev/#/add` opens "Add savings" directly.
 - `https://YOUR-ADDRESS.pages.dev/#/gambled` opens "I placed a bet" directly.
+- `https://YOUR-ADDRESS.pages.dev/#/spent` opens "I spent money" directly.
 
 These work in the iPhone Shortcuts app (e.g. a "Log an urge" Siri shortcut).
 
