@@ -1,6 +1,6 @@
 /* Savings Tracker v1.11 — "proud of you, still judging you a little"
  * Lilac-mist background, aubergine ink, one dark scoreboard for the total.
- * Fonts are built into the iPhone (New York serif, SF Pro Rounded): nothing is downloaded.
+ * One font throughout: SF Pro Rounded, built into the iPhone,: nothing is downloaded.
  */
 
 :root {
@@ -25,9 +25,8 @@
   --bet: #B5620E;    --bet-tint: #FBEEDD;
   --lost: #C2382A;   --lost-line: #D2412F; --lost-tint: #FCE9E6;
   --won: #7B3FC4;    --won-tint: #F1E8FB;
-  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --font: var(--font-round);
   --font-round: ui-rounded, "SF Pro Rounded", -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", Roboto, sans-serif;
-  --font-serif: ui-serif, "New York", "Iowan Old Style", Georgia, "Times New Roman", serif;
   --font-display: var(--font-round);
 }
 
@@ -67,11 +66,10 @@ h2 { font-family: var(--font-round); font-size: 17px; font-weight: 700; letter-s
 /* ---------- greeting ---------- */
 .hello { padding: 18px 4px 6px; display: flex; flex-direction: column; gap: 6px; }
 .greeting {
-  font-family: var(--font-serif);
-  font-style: italic;
-  font-weight: 500;
-  font-size: 34px;
-  line-height: 1.1;
+  font-family: var(--font-round);
+  font-weight: 800;
+  font-size: 32px;
+  line-height: 1.12;
   letter-spacing: -0.6px;
   color: var(--ink);
   text-wrap: balance;
@@ -206,9 +204,9 @@ h2 { font-family: var(--font-round); font-size: 17px; font-weight: 700; letter-s
   display: flex; flex-direction: column; gap: 8px;
 }
 .pep-text {
-  font-family: var(--font-serif);
-  font-style: italic;
-  font-size: 19px;
+  font-family: var(--font-round);
+  font-weight: 600;
+  font-size: 18px;
   line-height: 1.35;
   text-wrap: pretty;
 }
@@ -364,7 +362,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
 .chip-outline { background: var(--paper); color: var(--lost); border-color: var(--lost); }
 
 /* ---------- forms ---------- */
-.intro { font-family: var(--font-serif); font-style: italic; font-size: 18px; line-height: 1.4; color: var(--ink); padding: 0 2px; }
+.intro { font-family: var(--font-round); font-weight: 500; font-size: 17px; line-height: 1.4; color: var(--ink); padding: 0 2px; }
 .form { display: flex; flex-direction: column; gap: 22px; }
 .field { display: flex; flex-direction: column; gap: 8px; }
 .field label, .field-label { font-family: var(--font-round); font-size: 14px; font-weight: 700; color: var(--muted); }
@@ -398,7 +396,7 @@ input[type="date"], textarea {
 }
 textarea { resize: none; }
 .error { color: var(--danger); font-size: 14px; font-weight: 500; }
-#entry-encourage { font-family: var(--font-serif); font-style: italic; }
+#entry-encourage { font-family: var(--font-round); }
 .steps { padding-left: 20px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; line-height: 20px; }
 
 /* Each form takes the color of the entry type you picked */
@@ -443,7 +441,7 @@ textarea { resize: none; }
 .celebrate-emoji.strain { animation: strain 0.12s linear 0.3s 16, puff 0.6s ease-out 2.2s 1; }
 .celebrate-emoji.sad { animation: droop 1.4s ease-in-out 0.3s 1 forwards, sigh 2.4s ease-in-out 1.7s infinite; }
 .celebrate-amount { font-family: var(--font-round); font-size: 34px; font-weight: 800; letter-spacing: -0.8px; margin-top: 8px; }
-.celebrate-title { font-family: var(--font-serif); font-style: italic; font-size: 21px; font-weight: 500; line-height: 1.3; margin-bottom: 16px; }
+.celebrate-title { font-family: var(--font-round); font-size: 20px; font-weight: 600; line-height: 1.3; margin-bottom: 16px; }
 .celebrate-card .btn { width: 100%; }
 .celebrate[data-kind] .celebrate-amount { color: var(--accent); }
 .celebrate[data-kind] .celebrate-card .btn { background: var(--accent); border-color: var(--accent); }
@@ -530,8 +528,9 @@ textarea { resize: none; }
   border-left: 3px solid var(--accent);
 }
 .reading-text {
-  font-family: var(--font-serif);
-  font-size: 19px;
+  font-family: var(--font-round);
+  font-weight: 500;
+  font-size: 18px;
   line-height: 1.5;
   color: var(--ink);
   text-wrap: pretty;
@@ -579,7 +578,7 @@ textarea { resize: none; }
 .diary-head > div { flex: 1; min-width: 0; }
 .diary-kind { font: 700 13px var(--font-round); color: #5B3FB8; }
 .diary-weekly .diary-kind { color: #2F6F8F; }
-.diary-when { font-family: var(--font-serif); font-style: italic; font-size: 20px; }
+.diary-when { font-family: var(--font-round); font-weight: 800; font-size: 19px; }
 .diary-mood { font-size: 28px; line-height: 1; }
 .diary-money { display: flex; flex-wrap: wrap; gap: 4px 12px; font: 800 15px var(--font-round); padding-right: 6px; }
 .amt-saved { color: var(--saved); } .amt-lost { color: var(--lost); } .amt-won { color: var(--won); }
