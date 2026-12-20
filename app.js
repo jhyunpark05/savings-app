@@ -349,9 +349,81 @@ async function saveEntry(event) {
     err.hidden = false;
     return;
   }
+  const before = totalCents();
   await loadData();
-  showToast(ENTRY_COPY[entry.type].toast(formatMoney(cents)));
   location.hash = '#/';
+  if (!celebrateIfMilestone(before, totalCents())) {
+    showToast(ENTRY_COPY[entry.type].toast(formatMoney(cents)));
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Milestone celebrations                                              */
+/* ------------------------------------------------------------------ */
+
+const SMALL_STEP = 100000; // every $1,000 (in cents)
+const BIG_STEP = 500000;   // every $5,000 (in cents)
+
+function totalCents() {
+  return state.entries.reduce((sum, e) => sum + e.amountCents, 0);
+}
+
+// Returns true if a celebration was shown.
+function celebrateIfMilestone(before, after) {
+  if (after <= before) return false;
+  const big = Math.floor(after / BIG_STEP);
+  if (big > Math.floor(before / BIG_STEP)) {
+    showCelebration({
+      emoji: '🤑',
+      amount: `${formatMoney(big * BIG_STEP)} saved!`,
+      message: 'Wow, good job, you are really doing better!',
+      rain: ['💵', '💰', '💸', '💵'],
+    });
+    return true;
+  }
+  const small = Math.floor(after / SMALL_STEP);
+  if (small > Math.floor(before / SMALL_STEP)) {
+    showCelebration({
+      emoji: '😄',
+      amount: `${formatMoney(small * SMALL_STEP)} saved!`,
+      message: "Good job, you're less of a degenerate!",
+      rain: ['😄', '🎉', '⭐'],
+    });
+    return true;
+  }
+  return false;
+}
+
+let celebrateTimer;
+function showCelebration({ emoji, amount, message, rain }) {
+  $('celebrate-emoji').textContent = emoji;
+  $('celebrate-amount').textContent = amount;
+  $('celebrate-title').textContent = message;
+
+  const box = $('celebrate-rain');
+  box.replaceChildren();
+  for (let i = 0; i < 28; i++) {
+    const drop = document.createElement('span');
+    drop.className = 'rain-drop';
+    drop.textContent = rain[i % rain.length];
+    drop.style.left = `${Math.random() * 100}%`;
+    drop.style.animationDuration = `${2.2 + Math.random() * 1.8}s`;
+    drop.style.animationDelay = `${Math.random() * 1.2}s`;
+    drop.style.fontSize = `${24 + Math.random() * 20}px`;
+    box.appendChild(drop);
+  }
+
+  $('celebrate').hidden = false;
+  $('celebrate-close').focus();
+  if (navigator.vibrate) navigator.vibrate(60);
+  clearTimeout(celebrateTimer);
+  celebrateTimer = setTimeout(hideCelebration, 8000);
+}
+
+function hideCelebration() {
+  clearTimeout(celebrateTimer);
+  $('celebrate').hidden = true;
+  $('celebrate-rain').replaceChildren();
 }
 
 /* ------------------------------------------------------------------ */
@@ -491,6 +563,8 @@ async function start() {
   $('backup-btn').addEventListener('click', backUpNow);
   $('import-btn').addEventListener('click', () => $('import-input').click());
   $('import-input').addEventListener('change', importFile);
+  $('celebrate-close').addEventListener('click', hideCelebration);
+  $('celebrate').addEventListener('click', (e) => { if (e.target === $('celebrate')) hideCelebration(); });
   window.addEventListener('hashchange', route);
 
   try {

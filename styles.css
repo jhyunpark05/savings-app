@@ -220,6 +220,79 @@ textarea { resize: none; }
 
 .steps { padding-left: 20px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; line-height: 20px; }
 
+/* ---------- milestone celebration ---------- */
+.celebrate {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  background: rgba(0, 0, 0, 0.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  overflow: hidden;
+  animation: fade-in 0.25s ease-out;
+}
+.celebrate-card {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 340px;
+  background: var(--card);
+  border-radius: 28px;
+  padding: 32px 24px 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+  animation: pop-in 0.45s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+.celebrate-emoji {
+  font-size: 96px;
+  line-height: 1;
+  animation: bounce 1s ease-in-out 0.3s 3;
+}
+.celebrate-amount {
+  font-family: var(--font-display);
+  font-size: 32px;
+  font-weight: 700;
+  margin-top: 8px;
+}
+.celebrate-title {
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 1.35;
+  margin-bottom: 16px;
+}
+.celebrate-card .btn { width: 100%; }
+
+.celebrate-rain { position: absolute; inset: 0; pointer-events: none; }
+.rain-drop {
+  position: absolute;
+  top: -60px;
+  font-size: 32px;
+  animation: fall linear forwards;
+}
+
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes pop-in { from { transform: scale(0.6); opacity: 0; } }
+@keyframes bounce {
+  0%, 100% { transform: translateY(0) rotate(0); }
+  30% { transform: translateY(-18px) rotate(-8deg); }
+  60% { transform: translateY(0) rotate(8deg); }
+}
+@keyframes fall {
+  from { transform: translateY(0) rotate(0); }
+  to { transform: translateY(110vh) rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .celebrate, .celebrate-card, .celebrate-emoji { animation: none; }
+  .celebrate-rain { display: none; }
+}
+
 .visually-hidden {
   position: absolute;
   width: 1px;
