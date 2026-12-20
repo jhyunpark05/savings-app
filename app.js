@@ -259,6 +259,9 @@ function renderTotal() {
   $('total').textContent = formatMoney(shown);
   $('total').classList.toggle('total-up', shown > 0);
   $('total').classList.toggle('total-down', shown < 0);
+  const card = document.querySelector('.total-card');
+  card.classList.toggle('ahead', shown > 0);
+  card.classList.toggle('behind', shown < 0);
 
   if (!state.entries.length) {
     $('total-sub').textContent = 'Add your first entry to get started.';

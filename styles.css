@@ -1,5 +1,5 @@
 /* Savings Tracker v1.11 — "proud of you, still judging you a little"
- * Lilac-mist background, aubergine ink, one dark scoreboard for the total.
+ * Lilac-mist background, aubergine ink, a total card that tints green when ahead, red when behind.
  * One font throughout: SF Pro Rounded, built into the iPhone,: nothing is downloaded.
  */
 
@@ -12,11 +12,6 @@
   --line: #DCD7E8;
   --soft: #E2DEEC;
   --field: #F7F5FB;
-  --night: #241B42;       /* scoreboard */
-  --night-2: #33295A;
-  --night-muted: #B7AFD3;
-  --mint: #7CE3B1;        /* ahead */
-  --coral: #FF8F7E;       /* behind */
   --pep: #F5E9FF;
   --danger: #B3261E;
   /* One color per kind of entry (also in app.js COLORS) */
@@ -114,7 +109,7 @@ h2 { font-family: var(--font-round); font-size: 17px; font-weight: 700; letter-s
 .banner-info p { font-size: 15px; line-height: 22px; }
 
 .toast {
-  background: var(--night);
+  background: var(--ink);
   color: #FFFFFF;
   border-radius: 18px;
   padding: 13px 16px;
@@ -123,29 +118,32 @@ h2 { font-family: var(--font-round); font-size: 17px; font-weight: 700; letter-s
   animation: toast-in 0.3s cubic-bezier(0.2, 1.2, 0.4, 1);
 }
 
-/* ---------- the scoreboard (total) ---------- */
+/* ---------- the total: card tints green when ahead, red when behind ---------- */
 .total-card {
-  background: var(--night);
-  border: 0;
+  background: var(--paper);
+  border: 1px solid var(--line);
   border-radius: 30px;
   padding: 22px 22px 24px;
-  color: #FFFFFF;
   display: flex; flex-direction: column; gap: 2px;
   position: relative;
   overflow: hidden;
+  transition: background-color 0.3s, border-color 0.3s;
 }
+.total-card.ahead { background: var(--saved-tint); border-color: #BFE3CF; }
+.total-card.behind { background: var(--lost-tint); border-color: #F3C7C0; }
 .total-card::after {           /* a faint ring, like a coin rim */
   content: "";
   position: absolute;
   width: 220px; height: 220px;
   right: -70px; top: -80px;
   border-radius: 50%;
-  border: 28px solid rgba(255, 255, 255, 0.04);
+  border: 28px solid rgba(34, 26, 58, 0.035);
   pointer-events: none;
 }
-.total-card .muted { color: var(--night-muted); }
+.total-card.ahead::after { border-color: rgba(30, 138, 90, 0.08); }
+.total-card.behind::after { border-color: rgba(194, 56, 42, 0.07); }
 .total-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; position: relative; z-index: 1; }
-#total-label { font-family: var(--font-round); font-weight: 600; font-size: 15px; }
+#total-label { font-family: var(--font-round); font-weight: 700; font-size: 15px; }
 .total {
   font-family: var(--font-round);
   font-size: 68px;
@@ -155,11 +153,13 @@ h2 { font-family: var(--font-round); font-size: 17px; font-weight: 700; letter-s
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
   margin-top: 10px;
-  color: #FFFFFF;
+  color: var(--ink);
 }
-.total-up { color: var(--mint); }
-.total-down { color: var(--coral); }
+.total-up { color: var(--saved); }
+.total-down { color: var(--lost); }
 #total-sub { font-size: 14px; }
+.total-card.ahead #total-sub, .total-card.ahead #total-label { color: #2F6B4F; }
+.total-card.behind #total-sub, .total-card.behind #total-label { color: #8E3A30; }
 
 /* ---------- segmented toggles ---------- */
 .segmented {
@@ -186,9 +186,7 @@ h2 { font-family: var(--font-round); font-size: 17px; font-weight: 700; letter-s
   transition: background-color 0.15s, color 0.15s;
 }
 .segmented button[aria-pressed="true"] { background: var(--paper); color: var(--ink); box-shadow: 0 1px 2px rgba(34, 26, 58, 0.14); }
-.total-card .segmented { background: var(--night-2); }
-.total-card .segmented button { color: var(--night-muted); }
-.total-card .segmented button[aria-pressed="true"] { background: #FFFFFF; color: var(--night); }
+.total-card .segmented { background: rgba(34, 26, 58, 0.07); position: relative; z-index: 1; }
 
 /* ---------- pep talk ---------- */
 .pep {
@@ -418,7 +416,7 @@ textarea { resize: none; }
 /* ---------- pop-ups (milestones, bets) ---------- */
 .celebrate {
   position: fixed; inset: 0; z-index: 10;
-  background: rgba(36, 27, 66, 0.6);
+  background: rgba(34, 26, 58, 0.6);
   -webkit-backdrop-filter: blur(6px);
   backdrop-filter: blur(6px);
   display: flex; align-items: center; justify-content: center;
