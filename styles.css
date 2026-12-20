@@ -439,3 +439,7 @@ textarea { resize: none; }
 /* Big total: green when ahead, red when behind */
 .total-up { color: var(--saved); }
 .total-down { color: var(--lost); }
+
+/* Pop-ups take the color of what happened */
+.celebrate[data-kind] .celebrate-amount { color: var(--accent); }
+.celebrate[data-kind] .celebrate-card .btn { background: var(--accent); border-color: var(--accent); }

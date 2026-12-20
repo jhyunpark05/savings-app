@@ -4,7 +4,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.8';
+const APP_VERSION = '1.9';
 
 /* ------------------------------------------------------------------ */
 /* Storage (IndexedDB)                                                 */
@@ -401,7 +401,14 @@ async function markLost(entry) {
   await db.putEntry(updated);
   await loadData();
   renderHome();
-  showToast(`Marked ${formatMoney(entry.amountCents)} as lost.`);
+  showCelebration({
+    emoji: '💩',
+    amount: `−${formatMoney(entry.amountCents)}`,
+    message: 'why did you bet',
+    kind: 'lost',
+    rain: ['💩'],
+    button: 'Got it',
+  });
 }
 
 function renderRecent() {
@@ -622,6 +629,7 @@ async function saveEntry(event) {
       emoji: '😞',
       amount: `−${formatMoney(cents)}`,
       message: 'fail... do better',
+      kind: 'lost',
       rain: ['💸'],
       mood: 'sad',
       button: 'Got it',
@@ -672,7 +680,14 @@ async function saveWon(event) {
   }
   await loadData();
   location.hash = '#/';
-  showToast(`Won ${formatMoney(profit)}. Walk away while you're ahead.`);
+  showCelebration({
+    emoji: '👍',
+    amount: `+${formatMoney(profit)}`,
+    message: 'whew... nice job',
+    kind: 'won',
+    rain: ['👍', '💵', '✨'],
+    button: 'Nice',
+  });
 }
 
 /* ------------------------------------------------------------------ */
@@ -721,7 +736,8 @@ function celebrateIfMilestone(before, after) {
 }
 
 let celebrateTimer;
-function showCelebration({ emoji, amount, message, rain, strain = false, mood = '', button = 'Keep going' }) {
+function showCelebration({ emoji, amount, message, rain, strain = false, mood = '', button = 'Keep going', kind = 'saved' }) {
+  $('celebrate').dataset.kind = kind;
   $('celebrate-emoji').textContent = emoji;
   $('celebrate-emoji').classList.toggle('strain', strain);
   $('celebrate-emoji').classList.toggle('sad', mood === 'sad');
